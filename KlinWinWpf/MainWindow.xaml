@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="KlinWin — Kit de Manutenção Windows"
-        Width="760"
-        Height="610"
+        Width="820"
+        Height="645"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -26,10 +26,10 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- ==================== BARRA DE TÍTULO + ABAS ==================== -->
+            <!-- ==================== BARRA DE TÍTULO + MÉTRICAS + ABAS ==================== -->
             <Border x:Name="HeaderBand" Grid.Row="0" Padding="16,10,12,8" MouseLeftButtonDown="HeaderBand_MouseLeftButtonDown">
                 <StackPanel>
-                    <Grid Margin="0,0,0,10">
+                    <Grid Margin="0,0,0,9">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
@@ -49,7 +49,7 @@
                                     Padding="6,1"
                                     Margin="10,0,0,0"
                                     VerticalAlignment="Center">
-                                <TextBlock Text="MODO TÉCNICO • ADMIN"
+                                <TextBlock Text="MODO TÉCNICO • 100% OPCIONAL"
                                            Foreground="#6EE7B7"
                                            FontFamily="Segoe UI"
                                            FontSize="9.5"
@@ -66,7 +66,7 @@
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="VersionText"
-                                       Text="v1.0.0"
+                                       Text="v1.1.0"
                                        Foreground="#9E9AB6"
                                        FontFamily="Segoe UI"
                                        FontSize="11"
@@ -82,7 +82,7 @@
                     </Grid>
 
                     <!-- Barra de Métricas Ao Vivo (Antes x Depois) -->
-                    <UniformGrid Columns="3" Margin="0,0,0,10">
+                    <UniformGrid Columns="3" Margin="0,0,0,9">
                         <Border Background="#44100E1A" BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="3" Padding="10,6" Margin="0,0,6,0">
                             <Grid>
                                 <TextBlock Text="Processos Ativos" Foreground="#A8A4BE" FontFamily="Segoe UI" FontSize="10.5" VerticalAlignment="Center"/>
@@ -103,12 +103,13 @@
                         </Border>
                     </UniformGrid>
 
-                    <!-- Navegação 4 Módulos -->
-                    <UniformGrid Columns="4">
-                        <Button x:Name="TabKitBtn" Tag="kit" Content="🧰 Kit Técnico" Style="{StaticResource NavTabStyle}" Margin="0,0,6,0" Click="NavTab_Click"/>
-                        <Button x:Name="TabAppsBtn" Tag="apps" Content="📦 Apps Padrão" Style="{StaticResource NavTabStyle}" Margin="0,0,6,0" Click="NavTab_Click"/>
-                        <Button x:Name="TabPoliciesBtn" Tag="policies" Content="🛡️ Políticas (gpedit)" Style="{StaticResource NavTabStyle}" Margin="0,0,6,0" Click="NavTab_Click"/>
-                        <Button x:Name="TabServicesBtn" Tag="services" Content="⚙️ Serviços" Style="{StaticResource NavTabStyle}" Click="NavTab_Click"/>
+                    <!-- Navegação 5 Módulos -->
+                    <UniformGrid Columns="5">
+                        <Button x:Name="TabKitBtn" Tag="kit" Content="🧰 Perfis &amp; Kit" Style="{StaticResource NavTabStyle}" Margin="0,0,5,0" Click="NavTab_Click"/>
+                        <Button x:Name="TabAppsBtn" Tag="apps" Content="📦 Apps Padrão" Style="{StaticResource NavTabStyle}" Margin="0,0,5,0" Click="NavTab_Click"/>
+                        <Button x:Name="TabPoliciesBtn" Tag="policies" Content="🛡️ Políticas" Style="{StaticResource NavTabStyle}" Margin="0,0,5,0" Click="NavTab_Click"/>
+                        <Button x:Name="TabServicesBtn" Tag="services" Content="⚙️ Serviços" Style="{StaticResource NavTabStyle}" Margin="0,0,5,0" Click="NavTab_Click"/>
+                        <Button x:Name="TabWingetBtn" Tag="winget" Content="⬇️ Essenciais" Style="{StaticResource NavTabStyle}" Click="NavTab_Click"/>
                     </UniformGrid>
                 </StackPanel>
             </Border>
@@ -129,7 +130,7 @@
                 </Grid>
             </Border>
 
-            <!-- Barra de Progresso Discreta -->
+            <!-- Barra de Progresso -->
             <ProgressBar x:Name="BusyBar"
                          Grid.Row="2"
                          Height="3"
@@ -142,106 +143,88 @@
             <!-- ==================== CORPO PRINCIPAL ==================== -->
             <Border x:Name="BodyBand" Grid.Row="3">
                 <Grid>
-                    <!-- ========== ABA 1: KIT TÉCNICO (1 CLIQUE + PRESETS) ========== -->
-                    <ScrollViewer x:Name="KitTabPanel" Visibility="Visible" VerticalScrollBarVisibility="Hidden" Padding="16,12">
+                    <!-- ========== ABA 1: PERFIS CLASSIFICADOS & KIT TÉCNICO ========== -->
+                    <ScrollViewer x:Name="KitTabPanel" Visibility="Visible" VerticalScrollBarVisibility="Hidden" Padding="16,10">
                         <StackPanel>
-                            <!-- Card 1: Perfis de 1 Clique -->
-                            <Border Background="#7A1C1A28" BorderBrush="#28FFFFFF" BorderThickness="1" CornerRadius="3" Padding="14,12" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <TextBlock Text="Perfis Prontos de Pós-Formatação &amp; Manutenção"
-                                               Foreground="#F4F4F8" FontFamily="Segoe UI" FontSize="13.5" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Mantém 100% da originalidade do Windows: preserva Relógio, Câmera, Calculadora, Loja, Fotos, Impressora, Áudio e Windows Update manual."
-                                               Foreground="#B4B0C8" FontFamily="Segoe UI" FontSize="11" TextWrapping="Wrap" Margin="0,3,0,10"/>
-
-                                    <UniformGrid Columns="3">
-                                        <Button x:Name="ApplyBalancedPresetBtn"
-                                                Style="{StaticResource PillButtonStyle}"
-                                                Background="{DynamicResource AccentBrush}"
-                                                Height="42"
-                                                Margin="0,0,6,0"
-                                                Click="ApplyBalancedPresetBtn_Click">
-                                            <StackPanel>
-                                                <TextBlock Text="Padrão Técnico (Recomendado)" FontWeight="SemiBold" FontSize="11.5" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="Update manual + Bloat + Políticas" FontSize="9.5" Opacity="0.88" HorizontalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-
-                                        <Button x:Name="ApplyOldPcPresetBtn"
-                                                Style="{StaticResource PillButtonStyle}"
-                                                Background="#3310B981"
-                                                Height="42"
-                                                Margin="3,0,3,0"
-                                                Click="ApplyOldPcPresetBtn_Click">
-                                            <StackPanel>
-                                                <TextBlock Text="PC Antigo (Máxima Leveza)" FontWeight="SemiBold" FontSize="11.5" Foreground="#A7F3D0" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="+ SysMain Off + Hibernação Off" FontSize="9.5" Foreground="#6EE7B7" HorizontalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-
-                                        <Button x:Name="RestoreWindowsBtn"
-                                                Style="{StaticResource PillButtonStyle}"
-                                                Height="42"
-                                                Margin="6,0,0,0"
-                                                Click="RestoreWindowsBtn_Click">
-                                            <StackPanel>
-                                                <TextBlock Text="Restaurar Padrão Windows" FontWeight="SemiBold" FontSize="11.5" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="Reverte políticas e serviços" FontSize="9.5" Foreground="#B4B0C8" HorizontalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                    </UniformGrid>
-                                </StackPanel>
+                            <!-- Banner Garantia de Segurança -->
+                            <Border Background="#2410B981" BorderBrush="#4810B981" BorderThickness="1" CornerRadius="3" Padding="11,7" Margin="0,0,0,10">
+                                <TextBlock Text="✅ Todas as opções são 100% opcionais e reversíveis (Win 10 &amp; Win 11). Nunca altera Token A3/SmartCard, Office/Excel, Impressoras, Relógio, Câmera, Calculadora, Loja ou Windows Update manual."
+                                           Foreground="#A7F3D0" FontFamily="Segoe UI" FontSize="10.5" TextWrapping="Wrap"/>
                             </Border>
 
-                            <!-- Card 2: Segurança & Presets no Pendrive -->
+                            <!-- 4 Perfis Classificados por Tipo de Cliente -->
+                            <TextBlock Text="Perfis Classificados por Tipo de Cliente (clique em Ver Itens para revisar antes, ou Aplicar)"
+                                       Foreground="#D4D0E8" FontFamily="Segoe UI" FontSize="11.5" FontWeight="SemiBold" Margin="2,0,0,6"/>
+
                             <UniformGrid Columns="2" Margin="0,0,0,10">
-                                <Border Background="#7A1C1A28" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="3" Padding="12,10" Margin="0,0,5,0">
+                                <!-- Perfil 1: Escritório / Jurídico -->
+                                <Border Background="#7A1C1A28" BorderBrush="#4410B981" BorderThickness="1" CornerRadius="3" Padding="12,10" Margin="0,0,5,6">
                                     <StackPanel>
-                                        <TextBlock Text="Segurança Antes de Mexer" Foreground="#F4F4F8" FontFamily="Segoe UI" FontSize="12.5" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Crie um Ponto de Restauração nativo do Windows antes de otimizar o PC do cliente." Foreground="#A8A4BE" FontFamily="Segoe UI" FontSize="10.5" TextWrapping="Wrap" Margin="0,3,0,9"/>
-                                        <Button x:Name="CreateRestorePointBtn"
-                                                Content="🛡️ Criar Ponto de Restauração agora"
-                                                Style="{StaticResource PillButtonStyle}"
-                                                Height="30"
-                                                FontWeight="SemiBold"
-                                                Click="CreateRestorePointBtn_Click"/>
+                                        <TextBlock Text="💼 Escritório / Jurídico / Empresas" Foreground="#6EE7B7" FontFamily="Segoe UI" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Ideal para Excel, advogados (Token USB A3 / PJe) e contadores. Zero risco: preserva SmartCard, busca Outlook, compartilhamento, drivers e menu original."
+                                                   Foreground="#B4B0C8" FontFamily="Segoe UI" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,8"/>
+                                        <UniformGrid Columns="2">
+                                            <Button Content="Ver Itens" Style="{StaticResource PillButtonStyle}" Height="28" Margin="0,0,4,0" Click="PreviewOfficeProfileBtn_Click"/>
+                                            <Button x:Name="ApplyOfficeBtn" Content="Aplicar Perfil" Style="{StaticResource PillButtonStyle}" Background="#3310B981" Foreground="#A7F3D0" FontWeight="SemiBold" Height="28" Margin="4,0,0,0" Click="ApplyOfficeProfileBtn_Click"/>
+                                        </UniformGrid>
                                     </StackPanel>
                                 </Border>
 
-                                <Border Background="#7A1C1A28" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="3" Padding="12,10" Margin="5,0,0,0">
+                                <!-- Perfil 2: Gamer / Desempenho -->
+                                <Border Background="#7A1C1A28" BorderBrush="#448B5CF6" BorderThickness="1" CornerRadius="3" Padding="12,10" Margin="5,0,0,6">
                                     <StackPanel>
-                                        <TextBlock Text="Seu Preset Portátil (.json)" Foreground="#F4F4F8" FontFamily="Segoe UI" FontSize="12.5" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Salve sua seleção no pendrive para repetir exatamente o mesmo padrão em outros PCs." Foreground="#A8A4BE" FontFamily="Segoe UI" FontSize="10.5" TextWrapping="Wrap" Margin="0,3,0,9"/>
+                                        <TextBlock Text="🎮 Gamer / Desempenho Máximo" Foreground="#DDD6FE" FontFamily="Segoe UI" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Foco em FPS e estabilidade: Game DVR Off, Apps de Fundo Off, trava drivers no Update, menu de contexto enxuto, serviços ociosos Off + limpeza."
+                                                   Foreground="#B4B0C8" FontFamily="Segoe UI" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,8"/>
                                         <UniformGrid Columns="2">
-                                            <Button Content="Exportar Preset" Style="{StaticResource PillButtonStyle}" Height="30" Margin="0,0,4,0" Click="ExportPresetBtn_Click"/>
-                                            <Button Content="Importar Preset" Style="{StaticResource PillButtonStyle}" Height="30" Margin="4,0,0,0" Click="ImportPresetBtn_Click"/>
+                                            <Button Content="Ver Itens" Style="{StaticResource PillButtonStyle}" Height="28" Margin="0,0,4,0" Click="PreviewGamerProfileBtn_Click"/>
+                                            <Button x:Name="ApplyGamerBtn" Content="Aplicar Perfil" Style="{StaticResource PillButtonStyle}" Background="{DynamicResource AccentBrush}" FontWeight="SemiBold" Height="28" Margin="4,0,0,0" Click="ApplyGamerProfileBtn_Click"/>
+                                        </UniformGrid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Perfil 3: PC Antigo / Notebook Simples -->
+                                <Border Background="#7A1C1A28" BorderBrush="#44F59E0B" BorderThickness="1" CornerRadius="3" Padding="12,10" Margin="0,0,5,0">
+                                    <StackPanel>
+                                        <TextBlock Text="💻 PC Antigo / 4–8 GB RAM" Foreground="#FDE68A" FontFamily="Segoe UI" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Máxima leveza em HDs e CPUs antigas: Modo Visual Leve, SysMain Off, Apps de Fundo Off, Storage Sense semanal + limpeza de temporários."
+                                                   Foreground="#B4B0C8" FontFamily="Segoe UI" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,8"/>
+                                        <UniformGrid Columns="2">
+                                            <Button Content="Ver Itens" Style="{StaticResource PillButtonStyle}" Height="28" Margin="0,0,4,0" Click="PreviewOldPcProfileBtn_Click"/>
+                                            <Button x:Name="ApplyOldPcBtn" Content="Aplicar Perfil" Style="{StaticResource PillButtonStyle}" Background="#33F59E0B" Foreground="#FDE68A" FontWeight="SemiBold" Height="28" Margin="4,0,0,0" Click="ApplyOldPcProfileBtn_Click"/>
+                                        </UniformGrid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Perfil 4: Segurança & Privacidade -->
+                                <Border Background="#7A1C1A28" BorderBrush="#4438BDF8" BorderThickness="1" CornerRadius="3" Padding="12,10" Margin="5,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="🛡️ Segurança &amp; Privacidade (Hardening)" Foreground="#BAE6FD" FontFamily="Segoe UI" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Proteção real sem perder funções: bloqueio PUA Defender, AutoRun USB Off, extensões visíveis (.pdf.exe), SMBv1 Off, telemetria mínima e Update manual."
+                                                   Foreground="#B4B0C8" FontFamily="Segoe UI" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,8"/>
+                                        <UniformGrid Columns="2">
+                                            <Button Content="Ver Itens" Style="{StaticResource PillButtonStyle}" Height="28" Margin="0,0,4,0" Click="PreviewSecurityProfileBtn_Click"/>
+                                            <Button x:Name="ApplySecurityBtn" Content="Aplicar Perfil" Style="{StaticResource PillButtonStyle}" Background="#3338BDF8" Foreground="#BAE6FD" FontWeight="SemiBold" Height="28" Margin="4,0,0,0" Click="ApplySecurityProfileBtn_Click"/>
                                         </UniformGrid>
                                     </StackPanel>
                                 </Border>
                             </UniformGrid>
 
-                            <!-- Card 3: Ferramentas Rápidas de Manutenção -->
+                            <!-- Ações de Bancada (Segurança, Presets, Relatório e Reparo) -->
                             <Border Background="#7A1C1A28" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="3" Padding="12,10">
                                 <StackPanel>
-                                    <TextBlock Text="Ferramentas Rápidas de Manutenção" Foreground="#F4F4F8" FontFamily="Segoe UI" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                    <UniformGrid Columns="3">
-                                        <Button x:Name="PostCleanBtn"
-                                                Content="🧹 Limpeza + DNS + RAM"
-                                                Style="{StaticResource PillButtonStyle}"
-                                                Height="32"
-                                                Margin="0,0,5,0"
-                                                Click="PostCleanBtn_Click"/>
-                                        <Button x:Name="RepairSystemBtn"
-                                                Content="🩺 Reparar DISM + SFC"
-                                                Style="{StaticResource PillButtonStyle}"
-                                                Height="32"
-                                                Margin="3,0,3,0"
-                                                Click="RepairSystemBtn_Click"/>
-                                        <Button x:Name="RestartExplorerBtn"
-                                                Content="🔄 Reiniciar Explorer"
-                                                Style="{StaticResource PillButtonStyle}"
-                                                Height="32"
-                                                Margin="5,0,0,0"
-                                                Click="RestartExplorerBtn_Click"/>
+                                    <TextBlock Text="Ferramentas de Bancada, Relatório &amp; Reversão" Foreground="#F4F4F8" FontFamily="Segoe UI" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <UniformGrid Columns="4" Margin="0,0,0,6">
+                                        <Button x:Name="CreateRestorePointBtn" Content="🛡️ Ponto Restauração" Style="{StaticResource PillButtonStyle}" Height="30" Margin="0,0,5,0" Click="CreateRestorePointBtn_Click"/>
+                                        <Button x:Name="GenerateReportBtn" Content="📋 Relatório HTML" Style="{StaticResource PillButtonStyle}" Height="30" Margin="2,0,3,0" Click="GenerateReportBtn_Click"/>
+                                        <Button Content="💾 Exportar Preset" Style="{StaticResource PillButtonStyle}" Height="30" Margin="3,0,2,0" Click="ExportPresetBtn_Click"/>
+                                        <Button Content="📂 Importar Preset" Style="{StaticResource PillButtonStyle}" Height="30" Margin="5,0,0,0" Click="ImportPresetBtn_Click"/>
+                                    </UniformGrid>
+                                    <UniformGrid Columns="4">
+                                        <Button x:Name="PostCleanBtn" Content="🧹 Limpeza + RAM" Style="{StaticResource PillButtonStyle}" Height="30" Margin="0,0,5,0" Click="PostCleanBtn_Click"/>
+                                        <Button x:Name="WinSxSCleanBtn" Content="📦 Limpar WinSxS" Style="{StaticResource PillButtonStyle}" Height="30" Margin="2,0,3,0" Click="WinSxSCleanBtn_Click"/>
+                                        <Button x:Name="RepairSystemBtn" Content="🩺 DISM + SFC" Style="{StaticResource PillButtonStyle}" Height="30" Margin="3,0,2,0" Click="RepairSystemBtn_Click"/>
+                                        <Button x:Name="RestoreWindowsBtn" Content="↺ Restaurar Padrão" Style="{StaticResource PillButtonStyle}" Height="30" Margin="5,0,0,0" Click="RestoreWindowsBtn_Click"/>
                                     </UniformGrid>
                                 </StackPanel>
                             </Border>
@@ -256,13 +239,11 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Banner de Blindagem -->
                         <Border Grid.Row="0" Background="#2810B981" BorderBrush="#5510B981" BorderThickness="0,0,0,1" Padding="14,7">
                             <TextBlock Text="🛡️ Blindagem ativa: Relógio, Câmera, Calculadora, Fotos, Microsoft Store, Paint, Bloco de Notas, Captura de Tela e Segurança do Windows nunca são removidos."
                                        Foreground="#A7F3D0" FontFamily="Segoe UI" FontSize="10.5" TextWrapping="Wrap"/>
                         </Border>
 
-                        <!-- Barra de Ações -->
                         <Border Grid.Row="1" Background="#55181624" BorderBrush="#20FFFFFF" BorderThickness="0,0,0,1" Padding="14,8">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -284,7 +265,7 @@
                         </ScrollViewer>
                     </Grid>
 
-                    <!-- ========== ABA 3: POLÍTICAS DE GRUPO (GPEDIT) ========== -->
+                    <!-- ========== ABA 3: POLÍTICAS CLASSIFICADAS (GPEDIT) ========== -->
                     <Grid x:Name="PoliciesTabPanel" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -297,11 +278,16 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Políticas oficiais do Windows (funciona no Win 10/11 Pro e Home • 100% reversível)"
-                                           Foreground="#DCD8EE" FontFamily="Segoe UI" FontSize="11" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="FilterAllPolBtn" Tag="all" Content="Todas (18)" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Margin="0,0,4,0" Click="PolicyFilterBtn_Click"/>
+                                    <Button x:Name="FilterOfficePolBtn" Tag="office" Content="💼 Escritório" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Margin="0,0,4,0" Click="PolicyFilterBtn_Click"/>
+                                    <Button x:Name="FilterGamerPolBtn" Tag="gamer" Content="🎮 Gamer" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Margin="0,0,4,0" Click="PolicyFilterBtn_Click"/>
+                                    <Button x:Name="FilterOldPcPolBtn" Tag="oldpc" Content="💻 PC Antigo" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Margin="0,0,4,0" Click="PolicyFilterBtn_Click"/>
+                                    <Button x:Name="FilterSecPolBtn" Tag="security" Content="🛡️ Segurança" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Click="PolicyFilterBtn_Click"/>
+                                </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                    <Button Content="Restaurar Padrão" Style="{StaticResource PillButtonStyle}" Margin="0,0,6,0" Click="RestorePoliciesBtn_Click"/>
-                                    <Button Content="Aplicar Recomendadas" Style="{StaticResource PillButtonStyle}" Background="{DynamicResource AccentBrush}" FontWeight="SemiBold" Click="ApplyRecommendedPoliciesBtn_Click"/>
+                                    <Button Content="🔄 Explorer" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Margin="0,0,5,0" Click="RestartExplorerBtn_Click"/>
+                                    <Button Content="Restaurar Padrão" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Click="RestorePoliciesBtn_Click"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -311,7 +297,7 @@
                         </ScrollViewer>
                     </Grid>
 
-                    <!-- ========== ABA 4: SERVIÇOS & PROCESSOS ========== -->
+                    <!-- ========== ABA 4: SERVIÇOS & TAREFAS ========== -->
                     <Grid x:Name="ServicesTabPanel" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -324,18 +310,45 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Apenas serviços ociosos (nunca mexe em Áudio, Rede, Impressora, Update ou Defender)"
-                                           Foreground="#DCD8EE" FontFamily="Segoe UI" FontSize="11" VerticalAlignment="Center"/>
+                                <TextBlock Text="Serviços ociosos opcionais (nunca toca em SmartCard/Token A3, Impressora, Áudio, Rede ou Update)"
+                                           Foreground="#DCD8EE" FontFamily="Segoe UI" FontSize="10.5" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <Button Content="Tarefas Telemetria Off" Style="{StaticResource PillButtonStyle}" Margin="0,0,5,0" Click="DisableTelemetryTasksBtn_Click"/>
-                                    <Button Content="Restaurar" Style="{StaticResource PillButtonStyle}" Margin="0,0,5,0" Click="RestoreServicesBtn_Click"/>
-                                    <Button Content="Desativar Seguros" Style="{StaticResource PillButtonStyle}" Background="{DynamicResource AccentBrush}" FontWeight="SemiBold" Click="DisableSafeServicesBtn_Click"/>
+                                    <Button Content="Restaurar Serviços" Style="{StaticResource PillButtonStyle}" Click="RestoreServicesBtn_Click"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
 
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Padding="14,8">
                             <StackPanel x:Name="ServicesListPanel"/>
+                        </ScrollViewer>
+                    </Grid>
+
+                    <!-- ========== ABA 5: ESSENCIAIS PÓS-FORMATAÇÃO (WINGET) ========== -->
+                    <Grid x:Name="WingetTabPanel" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0" Background="#55181624" BorderBrush="#20FFFFFF" BorderThickness="0,0,0,1" Padding="14,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="WingetSummaryText" Text="Instalador opcional via winget — marque apenas o que o cliente precisa" Foreground="#DCD8EE" FontFamily="Segoe UI" FontSize="11" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <Button Content="Kit Escritório" Style="{StaticResource PillButtonStyle}" Margin="0,0,5,0" Click="SelectWingetOfficeBtn_Click"/>
+                                    <Button Content="Kit Gamer" Style="{StaticResource PillButtonStyle}" Margin="0,0,5,0" Click="SelectWingetGamerBtn_Click"/>
+                                    <Button Content="Limpar" Style="{StaticResource PillButtonStyle}" Margin="0,0,6,0" Click="ClearWingetBtn_Click"/>
+                                    <Button x:Name="InstallWingetBtn" Content="Instalar Selecionados" Style="{StaticResource PillButtonStyle}" Background="{DynamicResource AccentBrush}" FontWeight="SemiBold" Click="InstallWingetBtn_Click"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Padding="14,8">
+                            <StackPanel x:Name="WingetListPanel"/>
                         </ScrollViewer>
                     </Grid>
                 </Grid>
@@ -346,7 +359,7 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="76"/>
+                        <RowDefinition Height="74"/>
                     </Grid.RowDefinitions>
                     <Grid Grid.Row="0" Margin="0,0,0,4">
                         <TextBlock Text="Console Técnico" Foreground="#B4B0C8" FontFamily="Segoe UI" FontSize="10.5" FontWeight="SemiBold"/>

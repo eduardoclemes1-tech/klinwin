@@ -6,7 +6,7 @@ namespace KlinWin;
 
 public partial class App : System.Windows.Application
 {
-    public const string AppVersion = "1.0.0";
+    public const string AppVersion = "1.1.0";
 
     protected override void OnStartup(StartupEventArgs e)
     {

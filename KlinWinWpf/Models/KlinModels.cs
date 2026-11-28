@@ -2,6 +2,14 @@ using System.Collections.Generic;
 
 namespace KlinWin.Models;
 
+public enum ClientProfileKind
+{
+    OfficeBusiness,
+    GamerPerformance,
+    OldPcLight,
+    SecurityHardening
+}
+
 public sealed class BloatAppItem
 {
     public required string PackagePattern { get; init; }
@@ -9,6 +17,7 @@ public sealed class BloatAppItem
     public required string Category { get; init; }
     public required string Description { get; init; }
     public bool RecommendedRemove { get; init; } = true;
+    public bool SafeForOffice { get; init; } = true;
 
     public bool IsInstalled { get; set; }
     public bool SelectedForRemoval { get; set; }
@@ -20,10 +29,24 @@ public sealed class PolicyItem
     public required string Title { get; init; }
     public required string Description { get; init; }
     public required string GroupTag { get; init; }
-    public bool InBalancedPreset { get; init; } = true;
-    public bool InOldPcPreset { get; init; } = true;
+    public required string ProfileTags { get; init; } // Ex: "ESCRITÓRIO • GAMER • PC ANTIGO"
+
+    public bool InOfficeProfile { get; init; }
+    public bool InGamerProfile { get; init; }
+    public bool InOldPcProfile { get; init; }
+    public bool InSecurityProfile { get; init; }
 
     public bool IsApplied { get; set; }
+    public bool SelectedToApply { get; set; }
+
+    public bool MatchesProfile(ClientProfileKind profile) => profile switch
+    {
+        ClientProfileKind.OfficeBusiness => InOfficeProfile,
+        ClientProfileKind.GamerPerformance => InGamerProfile,
+        ClientProfileKind.OldPcLight => InOldPcProfile,
+        ClientProfileKind.SecurityHardening => InSecurityProfile,
+        _ => false
+    };
 }
 
 public sealed class ServiceItem
@@ -32,13 +55,33 @@ public sealed class ServiceItem
     public required string DisplayName { get; init; }
     public required string Description { get; init; }
     public required string RiskTag { get; init; } // "SEGURO" ou "OPCIONAL"
-    public string DefaultStartType { get; init; } = "demand"; // "auto" ou "demand"
-    public bool DisableInBalanced { get; init; } = true;
-    public bool DisableInOldPc { get; init; } = true;
+    public string DefaultStartType { get; init; } = "demand";
+    public bool InOfficeProfile { get; init; }
+    public bool InGamerProfile { get; init; }
+    public bool InOldPcProfile { get; init; }
+    public bool InSecurityProfile { get; init; }
 
     public bool ExistsOnSystem { get; set; }
     public string CurrentState { get; set; } = "Desconhecido";
     public bool IsDisabled { get; set; }
+
+    public bool MatchesProfile(ClientProfileKind profile) => profile switch
+    {
+        ClientProfileKind.OfficeBusiness => InOfficeProfile,
+        ClientProfileKind.GamerPerformance => InGamerProfile,
+        ClientProfileKind.OldPcLight => InOldPcProfile,
+        ClientProfileKind.SecurityHardening => InSecurityProfile,
+        _ => false
+    };
+}
+
+public sealed class WingetAppItem
+{
+    public required string PackageId { get; init; }
+    public required string DisplayName { get; init; }
+    public required string Category { get; init; }
+    public required string Description { get; init; }
+    public bool Selected { get; set; }
 }
 
 public sealed class TechnicianPreset
@@ -47,6 +90,7 @@ public sealed class TechnicianPreset
     public List<string> RemoveAppPatterns { get; set; } = new();
     public List<string> EnabledPolicies { get; set; } = new();
     public List<string> DisabledServices { get; set; } = new();
+    public List<string> WingetPackageIds { get; set; } = new();
     public bool DisableTelemetryTasks { get; set; } = true;
 }
 

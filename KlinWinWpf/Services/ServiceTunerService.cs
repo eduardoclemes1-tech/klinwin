@@ -7,8 +7,9 @@ using KlinWin.Models;
 namespace KlinWin.Services;
 
 /// <summary>
-/// Gerencia apenas serviços não-essenciais e tarefas de telemetria para baixar
-/// processos em segundo plano sem jamais mexer em Áudio, Rede, Impressora, Update ou Defender.
+/// Gerencia apenas serviços não-essenciais classificados por perfil de uso.
+/// NUNCA toca em SmartCard / Token A3 (SCardSvr), Spooler (Impressora), Áudio,
+/// Rede, Windows Update, Store ou Windows Defender.
 /// </summary>
 public static class ServiceTunerService
 {
@@ -27,16 +28,16 @@ public static class ServiceTunerService
     {
         var list = new List<ServiceItem>
         {
-            new() { ServiceName = "DiagTrack", DisplayName = "Telemetria e Experiências Conectadas", Description = "Principal coletor de telemetria em segundo plano", RiskTag = "SEGURO", DefaultStartType = "auto", DisableInBalanced = true, DisableInOldPc = true },
-            new() { ServiceName = "dmwappushservice", DisplayName = "Roteamento Push WAP (Telemetria)", Description = "Serviço auxiliar de envio de telemetria", RiskTag = "SEGURO", DefaultStartType = "demand", DisableInBalanced = true, DisableInOldPc = true },
-            new() { ServiceName = "MapsBroker", DisplayName = "Gerenciador de Mapas Baixados", Description = "Consome processo em segundo plano para mapas offline", RiskTag = "SEGURO", DefaultStartType = "auto", DisableInBalanced = true, DisableInOldPc = true },
-            new() { ServiceName = "WerSvc", DisplayName = "Relatórios de Erro do Windows", Description = "Coleta e envia dumps quando apps travam", RiskTag = "SEGURO", DefaultStartType = "demand", DisableInBalanced = true, DisableInOldPc = true },
-            new() { ServiceName = "RetailDemo", DisplayName = "Serviço de Demonstração de Loja", Description = "Usado apenas em PCs de vitrine de loja", RiskTag = "SEGURO", DefaultStartType = "demand", DisableInBalanced = true, DisableInOldPc = true },
-            new() { ServiceName = "Fax", DisplayName = "Serviço de Fax", Description = "Serviço legado de envio/recebimento de fax", RiskTag = "SEGURO", DefaultStartType = "demand", DisableInBalanced = true, DisableInOldPc = true },
-            new() { ServiceName = "RemoteRegistry", DisplayName = "Registro Remoto", Description = "Permite alterar registro pela rede (bom desativar por segurança)", RiskTag = "SEGURO", DefaultStartType = "demand", DisableInBalanced = true, DisableInOldPc = true },
-            new() { ServiceName = "WalletService", DisplayName = "Microsoft Wallet", Description = "Carteira legada descontinuada", RiskTag = "SEGURO", DefaultStartType = "demand", DisableInBalanced = true, DisableInOldPc = true },
-            new() { ServiceName = "SysMain", DisplayName = "SysMain (Superfetch)", Description = "Alivia bastante HD mecânico em 100% de uso (opcional em SSD)", RiskTag = "OPCIONAL", DefaultStartType = "auto", DisableInBalanced = false, DisableInOldPc = true },
-            new() { ServiceName = "WSearch", DisplayName = "Windows Search (Indexador)", Description = "Reduz uso de disco em PCs muito antigos (busca fica sem índice)", RiskTag = "OPCIONAL", DefaultStartType = "auto", DisableInBalanced = false, DisableInOldPc = false }
+            new() { ServiceName = "DiagTrack", DisplayName = "Telemetria e Experiências Conectadas", Description = "Coletor de telemetria em segundo plano", RiskTag = "SEGURO", DefaultStartType = "auto", InOfficeProfile = true, InGamerProfile = true, InOldPcProfile = true, InSecurityProfile = true },
+            new() { ServiceName = "dmwappushservice", DisplayName = "Roteamento Push WAP (Telemetria)", Description = "Serviço auxiliar de envio de telemetria", RiskTag = "SEGURO", DefaultStartType = "demand", InOfficeProfile = true, InGamerProfile = true, InOldPcProfile = true, InSecurityProfile = true },
+            new() { ServiceName = "RetailDemo", DisplayName = "Serviço de Demonstração de Loja", Description = "Usado apenas em PCs de vitrine", RiskTag = "SEGURO", DefaultStartType = "demand", InOfficeProfile = true, InGamerProfile = true, InOldPcProfile = true, InSecurityProfile = true },
+            new() { ServiceName = "Fax", DisplayName = "Serviço de Fax", Description = "Serviço legado de fax", RiskTag = "SEGURO", DefaultStartType = "demand", InOfficeProfile = true, InGamerProfile = true, InOldPcProfile = true, InSecurityProfile = false },
+            new() { ServiceName = "RemoteRegistry", DisplayName = "Registro Remoto", Description = "Evita alterações remotas no registro (boa prática de segurança)", RiskTag = "SEGURO", DefaultStartType = "demand", InOfficeProfile = true, InGamerProfile = true, InOldPcProfile = true, InSecurityProfile = true },
+            new() { ServiceName = "MapsBroker", DisplayName = "Gerenciador de Mapas Baixados", Description = "Consome processo ocioso para mapas offline", RiskTag = "SEGURO", DefaultStartType = "auto", InOfficeProfile = false, InGamerProfile = true, InOldPcProfile = true, InSecurityProfile = false },
+            new() { ServiceName = "WerSvc", DisplayName = "Relatórios de Erro do Windows", Description = "Coleta e envia relatórios quando apps fecham", RiskTag = "SEGURO", DefaultStartType = "demand", InOfficeProfile = false, InGamerProfile = true, InOldPcProfile = true, InSecurityProfile = true },
+            new() { ServiceName = "WalletService", DisplayName = "Microsoft Wallet", Description = "Carteira legada descontinuada", RiskTag = "SEGURO", DefaultStartType = "demand", InOfficeProfile = false, InGamerProfile = true, InOldPcProfile = true, InSecurityProfile = false },
+            new() { ServiceName = "SysMain", DisplayName = "SysMain (Superfetch)", Description = "Alivia HD mecânico em 100% de uso (opcional; desativado apenas em PC Antigo)", RiskTag = "OPCIONAL", DefaultStartType = "auto", InOfficeProfile = false, InGamerProfile = false, InOldPcProfile = true, InSecurityProfile = false },
+            new() { ServiceName = "WSearch", DisplayName = "Windows Search (Indexador)", Description = "Apenas manual/opcional — preservado em Escritório para busca no Outlook e arquivos", RiskTag = "OPCIONAL", DefaultStartType = "auto", InOfficeProfile = false, InGamerProfile = false, InOldPcProfile = false, InSecurityProfile = false }
         };
 
         foreach (var svc in list)
@@ -86,10 +87,7 @@ public static class ServiceTunerService
         {
             string startMode = disable ? "disabled" : svc.DefaultStartType;
             RunSc($"config \"{svc.ServiceName}\" start= {startMode}");
-            if (disable)
-            {
-                RunSc($"stop \"{svc.ServiceName}\"");
-            }
+            if (disable) RunSc($"stop \"{svc.ServiceName}\"");
 
             RefreshServiceStatus(svc);
             return (true, disable
@@ -131,8 +129,7 @@ public static class ServiceTunerService
         SetTelemetryTasksEnabled(enable: true, onLog);
     }
 
-    private static void RunSc(string args)
-        => RunProcessExitCode("sc.exe", args);
+    private static void RunSc(string args) => RunProcessExitCode("sc.exe", args);
 
     private static int RunProcessExitCode(string file, string args)
     {
@@ -149,9 +146,6 @@ public static class ServiceTunerService
             p.WaitForExit(6000);
             return p.ExitCode;
         }
-        catch
-        {
-            return -1;
-        }
+        catch { return -1; }
     }
 }

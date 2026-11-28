@@ -100,6 +100,15 @@ public static class MaintenanceKitService
         onLog?.Invoke(sfcCode == 0 ? "  ✓ SFC /scannow concluído com sucesso." : $"  ! SFC finalizado com código {sfcCode}.");
     }
 
+    public static void RunWinSxSCleanup(Action<string>? onLog = null)
+    {
+        onLog?.Invoke("Iniciando limpeza segura do repositório WinSxS (DISM /StartComponentCleanup)...");
+        var (code, _, _) = RunCommand("dism.exe", "/Online /Cleanup-Image /StartComponentCleanup", 600000);
+        onLog?.Invoke(code == 0
+            ? "  ✓ WinSxS limpo com sucesso (atualizações substituídas removidas)."
+            : $"  ! DISM StartComponentCleanup finalizado com código {code}.");
+    }
+
     public static void RestartExplorer()
     {
         try
@@ -118,6 +127,73 @@ public static class MaintenanceKitService
     public static void ExportPreset(string filePath, TechnicianPreset preset)
     {
         File.WriteAllText(filePath, JsonSerializer.Serialize(preset, JsonOpts));
+    }
+
+    public static void GenerateHtmlReport(
+        string filePath,
+        SystemSnapshot before,
+        SystemSnapshot after,
+        string activeProfileLabel,
+        System.Collections.Generic.IEnumerable<string> appliedPolicies,
+        System.Collections.Generic.IEnumerable<string> disabledServices,
+        string consoleLog)
+    {
+        string Esc(string s) => System.Net.WebUtility.HtmlEncode(s ?? "");
+        int procDiff = after.ProcessCount - before.ProcessCount;
+        string procDelta = procDiff < 0 ? $"({procDiff} processos)" : "";
+
+        string policiesHtml = string.Join("", appliedPolicies.Select(p => $"<li>{Esc(p)}</li>"));
+        if (string.IsNullOrEmpty(policiesHtml)) policiesHtml = "<li>Nenhuma política aplicada</li>";
+
+        string servicesHtml = string.Join("", disabledServices.Select(s => $"<li>{Esc(s)}</li>"));
+        if (string.IsNullOrEmpty(servicesHtml)) servicesHtml = "<li>Nenhum serviço alterado</li>";
+
+        string html = $@"<!DOCTYPE html>
+<html lang=""pt-BR"">
+<head>
+<meta charset=""utf-8"">
+<title>Relatório de Manutenção — KlinWin</title>
+<style>
+  body {{ font-family: 'Segoe UI', sans-serif; background: #0f1018; color: #f4f4f8; margin: 0; padding: 32px; }}
+  .wrap {{ max-width: 820px; margin: 0 auto; background: #181726; border: 1px solid #2e2c44; padding: 28px 32px; }}
+  h1 {{ margin: 0 0 4px; font-size: 22px; }}
+  .sub {{ color: #a8a4be; font-size: 13px; margin-bottom: 20px; }}
+  .grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px; }}
+  .card {{ background: #12111d; border: 1px solid #2a283d; padding: 14px; }}
+  .lbl {{ color: #9e9ab6; font-size: 11px; text-transform: uppercase; }}
+  .val {{ font-size: 18px; font-weight: 600; margin-top: 4px; color: #6ee7b7; }}
+  h2 {{ font-size: 14px; color: #c4b5fd; border-bottom: 1px solid #2a283d; padding-bottom: 6px; margin-top: 22px; }}
+  ul {{ margin: 8px 0 0; padding-left: 20px; line-height: 1.6; font-size: 13px; color: #dcd8ee; }}
+  pre {{ background: #0c0b14; border: 1px solid #252338; padding: 12px; font-size: 11.5px; color: #c8c4de; overflow-x: auto; white-space: pre-wrap; }}
+  .foot {{ margin-top: 22px; font-size: 11.5px; color: #8e8aa6; text-align: right; }}
+</style>
+</head>
+<body>
+  <div class=""wrap"">
+    <h1>Relatório de Manutenção Técnica — KlinWin v{App.AppVersion}</h1>
+    <div class=""sub"">{Esc(after.WindowsVersionLabel)} • Perfil: <strong>{Esc(activeProfileLabel)}</strong> • Data: {DateTime.Now:dd/MM/yyyy HH:mm}</div>
+
+    <div class=""grid"">
+      <div class=""card""><div class=""lbl"">Processos Ativos</div><div class=""val"">{before.ProcessCount} → {after.ProcessCount} {procDelta}</div></div>
+      <div class=""card""><div class=""lbl"">Memória RAM</div><div class=""val"">{before.RamUsedGb:0.0} GB → {after.RamUsedGb:0.0} GB</div></div>
+      <div class=""card""><div class=""lbl"">Disco C:\ Livre</div><div class=""val"">{after.DiskFreeGb:0.0} GB</div></div>
+    </div>
+
+    <h2>Políticas Oficiais Ativas (100% Reversíveis)</h2>
+    <ul>{policiesHtml}</ul>
+
+    <h2>Serviços Ociosos Desativados</h2>
+    <ul>{servicesHtml}</ul>
+
+    <h2>Registro Técnico de Execução</h2>
+    <pre>{Esc(consoleLog)}</pre>
+
+    <div class=""foot"">Gerado pelo KlinWin • Integridade original do Windows preservada (Relógio, Câmera, Calculadora, Loja, Certificados/Tokens e Windows Update sob demanda intactos).</div>
+  </div>
+</body>
+</html>";
+
+        File.WriteAllText(filePath, html, new System.Text.UTF8Encoding(false));
     }
 
     public static TechnicianPreset? ImportPreset(string filePath)

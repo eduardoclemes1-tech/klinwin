@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -19,6 +20,7 @@ public partial class MainWindow : Window
     private static readonly SolidColorBrush SecondaryTextBrush = CreateFrozenBrush(Color.FromRgb(208, 204, 224));
     private static readonly SolidColorBrush MutedTextBrush = CreateFrozenBrush(Color.FromRgb(146, 142, 170));
     private static readonly SolidColorBrush EmeraldBrush = CreateFrozenBrush(Color.FromRgb(52, 211, 153));
+    private static readonly SolidColorBrush SkyBrush = CreateFrozenBrush(Color.FromRgb(125, 211, 252));
     private static readonly SolidColorBrush AmberBrush = CreateFrozenBrush(Color.FromRgb(251, 191, 36));
     private static readonly SolidColorBrush BadgeBgBrush = CreateFrozenBrush(Color.FromArgb(34, 255, 255, 255));
 
@@ -35,9 +37,12 @@ public partial class MainWindow : Window
     private List<BloatAppItem> _apps = new();
     private List<PolicyItem> _policies = new();
     private List<ServiceItem> _services = new();
+    private List<WingetAppItem> _wingetApps = new();
 
     private SystemSnapshot _initialSnapshot;
     private string _activeTab = "kit";
+    private string _policyFilter = "all";
+    private string _lastAppliedProfileLabel = "Personalizado";
     private bool _isBusy;
     private UpdateInfo? _pendingUpdate;
 
@@ -58,6 +63,7 @@ public partial class MainWindow : Window
         _apps = AppDebloatService.BuildCatalog();
         _policies = GroupPolicyService.LoadPolicies();
         _services = ServiceTunerService.LoadServices();
+        _wingetApps = WingetInstallerService.BuildCatalog();
 
         SourceInitialized += (_, _) => WindowsThemeService.SetAcrylicBlur(this);
         SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
@@ -68,11 +74,13 @@ public partial class MainWindow : Window
         _metricsTimer.Start();
 
         UpdateNavStyles();
+        UpdatePolicyFilterButtons();
         RenderPoliciesList();
         RenderServicesList();
+        RenderWingetList();
 
         AppendLog($"KlinWin v{App.AppVersion} iniciado em {_initialSnapshot.WindowsVersionLabel} (Modo Administrador).");
-        AppendLog($"Baseline: {_initialSnapshot.ProcessCount} processos ativos | RAM {_initialSnapshot.RamUsedGb:0.0}/{_initialSnapshot.RamTotalGb:0.0} GB.");
+        AppendLog($"Baseline: {_initialSnapshot.ProcessCount} processos | RAM {_initialSnapshot.RamUsedGb:0.0}/{_initialSnapshot.RamTotalGb:0.0} GB | Disco C: {_initialSnapshot.DiskFreeGb:0.0} GB livres.");
 
         _ = ScanAppsAsync();
         _ = CheckUpdatesAsync();
@@ -105,6 +113,7 @@ public partial class MainWindow : Window
         FooterBand.Background = headerBrush;
 
         UpdateNavStyles();
+        UpdatePolicyFilterButtons();
     }
 
     private void UpdateMetricsUi(SystemSnapshot snap)
@@ -141,13 +150,18 @@ public partial class MainWindow : Window
     {
         _isBusy = busy;
         BusyBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        ApplyBalancedPresetBtn.IsEnabled = !busy;
-        ApplyOldPcPresetBtn.IsEnabled = !busy;
+        ApplyOfficeBtn.IsEnabled = !busy;
+        ApplyGamerBtn.IsEnabled = !busy;
+        ApplyOldPcBtn.IsEnabled = !busy;
+        ApplySecurityBtn.IsEnabled = !busy;
         RestoreWindowsBtn.IsEnabled = !busy;
         CreateRestorePointBtn.IsEnabled = !busy;
+        GenerateReportBtn.IsEnabled = !busy;
         PostCleanBtn.IsEnabled = !busy;
+        WinSxSCleanBtn.IsEnabled = !busy;
         RepairSystemBtn.IsEnabled = !busy;
         RemoveAppsBtn.IsEnabled = !busy;
+        InstallWingetBtn.IsEnabled = !busy;
         if (!string.IsNullOrEmpty(status)) StatusText.Text = status;
     }
 
@@ -166,20 +180,23 @@ public partial class MainWindow : Window
 
     private void NavTab_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is string tab)
-        {
-            _activeTab = tab;
-            KitTabPanel.Visibility = tab == "kit" ? Visibility.Visible : Visibility.Collapsed;
-            AppsTabPanel.Visibility = tab == "apps" ? Visibility.Visible : Visibility.Collapsed;
-            PoliciesTabPanel.Visibility = tab == "policies" ? Visibility.Visible : Visibility.Collapsed;
-            ServicesTabPanel.Visibility = tab == "services" ? Visibility.Visible : Visibility.Collapsed;
-            UpdateNavStyles();
-        }
+        if (sender is Button btn && btn.Tag is string tab) SwitchTab(tab);
+    }
+
+    private void SwitchTab(string tab)
+    {
+        _activeTab = tab;
+        KitTabPanel.Visibility = tab == "kit" ? Visibility.Visible : Visibility.Collapsed;
+        AppsTabPanel.Visibility = tab == "apps" ? Visibility.Visible : Visibility.Collapsed;
+        PoliciesTabPanel.Visibility = tab == "policies" ? Visibility.Visible : Visibility.Collapsed;
+        ServicesTabPanel.Visibility = tab == "services" ? Visibility.Visible : Visibility.Collapsed;
+        WingetTabPanel.Visibility = tab == "winget" ? Visibility.Visible : Visibility.Collapsed;
+        UpdateNavStyles();
     }
 
     private void UpdateNavStyles()
     {
-        var tabs = new[] { TabKitBtn, TabAppsBtn, TabPoliciesBtn, TabServicesBtn };
+        var tabs = new[] { TabKitBtn, TabAppsBtn, TabPoliciesBtn, TabServicesBtn, TabWingetBtn };
         var activeBg = CreateFrozenBrush(_theme.Accent);
 
         foreach (var btn in tabs)
@@ -190,7 +207,101 @@ public partial class MainWindow : Window
         }
     }
 
-    // ==================== ABA 2: APPS PADRÃO (DEBLOAT SEGURO) ====================
+    // ==================== ABA 1: 4 PERFIS CLASSIFICADOS ====================
+
+    private void PreviewOfficeProfileBtn_Click(object sender, RoutedEventArgs e) => PreviewProfile("office", "Escritório / Jurídico");
+    private void PreviewGamerProfileBtn_Click(object sender, RoutedEventArgs e) => PreviewProfile("gamer", "Gamer / Desempenho");
+    private void PreviewOldPcProfileBtn_Click(object sender, RoutedEventArgs e) => PreviewProfile("oldpc", "PC Antigo");
+    private void PreviewSecurityProfileBtn_Click(object sender, RoutedEventArgs e) => PreviewProfile("security", "Segurança & Privacidade");
+
+    private void PreviewProfile(string filterTag, string label)
+    {
+        _policyFilter = filterTag;
+        UpdatePolicyFilterButtons();
+        RenderPoliciesList();
+        SwitchTab("policies");
+        AppendLog($"Visualizando políticas classificadas para: {label} (você pode ativar ou desativar item por item).");
+    }
+
+    private async void ApplyOfficeProfileBtn_Click(object sender, RoutedEventArgs e)
+        => await ApplyClassifiedProfileAsync(ClientProfileKind.OfficeBusiness, "Escritório / Jurídico / Empresas", removeApps: true, runClean: true);
+
+    private async void ApplyGamerProfileBtn_Click(object sender, RoutedEventArgs e)
+        => await ApplyClassifiedProfileAsync(ClientProfileKind.GamerPerformance, "Gamer / Desempenho Máximo", removeApps: true, runClean: true);
+
+    private async void ApplyOldPcProfileBtn_Click(object sender, RoutedEventArgs e)
+        => await ApplyClassifiedProfileAsync(ClientProfileKind.OldPcLight, "PC Antigo (4–8 GB RAM)", removeApps: true, runClean: true);
+
+    private async void ApplySecurityProfileBtn_Click(object sender, RoutedEventArgs e)
+        => await ApplyClassifiedProfileAsync(ClientProfileKind.SecurityHardening, "Segurança & Privacidade", removeApps: false, runClean: false);
+
+    private async Task ApplyClassifiedProfileAsync(ClientProfileKind kind, string label, bool removeApps, bool runClean)
+    {
+        if (_isBusy) return;
+
+        int polCount = _policies.Count(p => p.MatchesProfile(kind));
+        int svcCount = _services.Count(s => s.ExistsOnSystem && s.MatchesProfile(kind));
+        string extra = removeApps ? " + remoção de bloat seguro (preservando Relógio/Câmera/Calc/Loja)" : " (sem desinstalar apps)";
+
+        var confirm = System.Windows.MessageBox.Show(
+            $"Aplicar o perfil '{label}'?\n\n" +
+            $"• {polCount} políticas reversíveis do Windows (gpedit)\n" +
+            $"• {svcCount} serviços ociosos seguros{extra}\n\n" +
+            $"Garantia: SmartCard/Token A3, Office, Impressora, Rede, Áudio e Windows Update manual permanecem 100% intactos.",
+            "Confirmar Perfil — KlinWin",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (confirm != MessageBoxResult.Yes) return;
+
+        _lastAppliedProfileLabel = label;
+        SetBusy(true, $"Aplicando perfil {label}...");
+        AppendLog($"=== Iniciando perfil: {label} ===");
+
+        try
+        {
+            await Task.Run(() =>
+            {
+                foreach (var p in _policies.Where(x => x.MatchesProfile(kind)))
+                {
+                    var (ok, msg) = GroupPolicyService.SetPolicy(p.Id, apply: true);
+                    if (ok) p.IsApplied = true;
+                    AppendLog($"  ✓ {msg}");
+                }
+
+                foreach (var svc in _services.Where(s => s.ExistsOnSystem && s.MatchesProfile(kind)))
+                {
+                    var (_, msg) = ServiceTunerService.SetServiceDisabled(svc, disable: true);
+                    AppendLog($"  ✓ {msg}");
+                }
+
+                ServiceTunerService.SetTelemetryTasksEnabled(enable: false, AppendLog);
+
+                if (removeApps)
+                {
+                    foreach (var app in _apps) app.SelectedForRemoval = app.IsInstalled && app.RecommendedRemove;
+                    AppDebloatService.RemoveSelectedApps(_apps, AppendLog);
+                }
+
+                if (runClean)
+                {
+                    MaintenanceKitService.RunPostMaintenanceClean(AppendLog);
+                }
+            });
+
+            RenderAppsList();
+            RenderPoliciesList();
+            RenderServicesList();
+            UpdateMetricsUi(SystemInfoService.CaptureSnapshot());
+            AppendLog($"=== Perfil '{label}' concluído com segurança! ===");
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    // ==================== ABA 2: APPS PADRÃO ====================
 
     private async Task ScanAppsAsync()
     {
@@ -204,7 +315,7 @@ public partial class MainWindow : Window
         AppsListPanel.Children.Clear();
         int installedCount = _apps.Count(a => a.IsInstalled);
         int selectedCount = _apps.Count(a => a.IsInstalled && a.SelectedForRemoval);
-        AppsSummaryText.Text = $"{installedCount} apps de bloat encontrados • {selectedCount} marcados para remover";
+        AppsSummaryText.Text = $"{installedCount} apps opcionais encontrados • {selectedCount} marcados";
 
         var ordered = _apps.OrderByDescending(a => a.IsInstalled).ThenByDescending(a => a.RecommendedRemove).ThenBy(a => a.DisplayName);
         foreach (var app in ordered)
@@ -236,7 +347,7 @@ public partial class MainWindow : Window
             });
             titleRow.Children.Add(CreatePillBadge(app.Category.ToUpperInvariant(), SecondaryTextBrush));
             titleRow.Children.Add(CreatePillBadge(
-                app.IsInstalled ? (app.RecommendedRemove ? "RECOMENDADO" : "OPCIONAL") : "NÃO INSTALADO",
+                app.IsInstalled ? (app.RecommendedRemove ? "BLOAT SEGURO" : "OPCIONAL") : "NÃO INSTALADO",
                 app.IsInstalled ? (app.RecommendedRemove ? AmberBrush : MutedTextBrush) : EmeraldBrush));
 
             textStack.Children.Add(titleRow);
@@ -261,7 +372,7 @@ public partial class MainWindow : Window
             {
                 app.SelectedForRemoval = toggle.IsChecked == true;
                 int sel = _apps.Count(a => a.IsInstalled && a.SelectedForRemoval);
-                AppsSummaryText.Text = $"{installedCount} apps de bloat encontrados • {sel} marcados para remover";
+                AppsSummaryText.Text = $"{installedCount} apps opcionais encontrados • {sel} marcados";
             };
             Grid.SetColumn(toggle, 1);
             grid.Children.Add(toggle);
@@ -289,11 +400,7 @@ public partial class MainWindow : Window
     {
         if (_isBusy) return;
         int count = _apps.Count(a => a.IsInstalled && a.SelectedForRemoval);
-        if (count == 0)
-        {
-            AppendLog("Nenhum aplicativo marcado para remoção.");
-            return;
-        }
+        if (count == 0) { AppendLog("Nenhum aplicativo marcado para remoção."); return; }
 
         SetBusy(true, $"Removendo {count} aplicativos...");
         try
@@ -303,23 +410,51 @@ public partial class MainWindow : Window
             UpdateMetricsUi(SystemInfoService.CaptureSnapshot());
             AppendLog($"Debloat concluído: {removed} removidos, {failed} falhas.");
         }
-        finally
+        finally { SetBusy(false); }
+    }
+
+    // ==================== ABA 3: POLÍTICAS CLASSIFICADAS ====================
+
+    private void PolicyFilterBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string tag)
         {
-            SetBusy(false);
+            _policyFilter = tag;
+            UpdatePolicyFilterButtons();
+            RenderPoliciesList();
         }
     }
 
-    // ==================== ABA 3: POLÍTICAS DE GRUPO (GPEDIT) ====================
+    private void UpdatePolicyFilterButtons()
+    {
+        var btns = new[] { FilterAllPolBtn, FilterOfficePolBtn, FilterGamerPolBtn, FilterOldPcPolBtn, FilterSecPolBtn };
+        var activeBg = CreateFrozenBrush(_theme.Accent);
+        var inactiveBg = CreateFrozenBrush(Color.FromArgb(34, 255, 255, 255));
+        foreach (var b in btns)
+        {
+            bool active = string.Equals(b.Tag as string, _policyFilter, StringComparison.OrdinalIgnoreCase);
+            b.Background = active ? activeBg : inactiveBg;
+        }
+    }
 
     private void RenderPoliciesList()
     {
         PoliciesListPanel.Children.Clear();
-        foreach (var policy in _policies)
+        IEnumerable<PolicyItem> filtered = _policyFilter switch
+        {
+            "office" => _policies.Where(p => p.InOfficeProfile),
+            "gamer" => _policies.Where(p => p.InGamerProfile),
+            "oldpc" => _policies.Where(p => p.InOldPcProfile),
+            "security" => _policies.Where(p => p.InSecurityProfile),
+            _ => _policies
+        };
+
+        foreach (var policy in filtered)
         {
             var card = new Border
             {
                 Background = CreateFrozenBrush(_theme.CardBg),
-                BorderBrush = CreateFrozenBrush(Color.FromArgb(policy.IsApplied ? (byte)80 : (byte)26, 255, 255, 255)),
+                BorderBrush = CreateFrozenBrush(Color.FromArgb(policy.IsApplied ? (byte)85 : (byte)26, 255, 255, 255)),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(3),
                 Padding = new Thickness(11, 8, 11, 8),
@@ -340,7 +475,15 @@ public partial class MainWindow : Window
                 FontSize = 11.5,
                 FontWeight = FontWeights.SemiBold
             });
-            titleRow.Children.Add(CreatePillBadge(policy.GroupTag, policy.Id == "update_manual_only" ? EmeraldBrush : CreateFrozenBrush(_theme.AccentHover)));
+
+            Brush tagBrush = policy.GroupTag switch
+            {
+                "UPDATE" => EmeraldBrush,
+                "SEGURANÇA" => SkyBrush,
+                "PC ANTIGO" or "OPCIONAL" => AmberBrush,
+                _ => CreateFrozenBrush(_theme.AccentHover)
+            };
+            titleRow.Children.Add(CreatePillBadge(policy.GroupTag, tagBrush));
 
             textStack.Children.Add(titleRow);
             textStack.Children.Add(new TextBlock
@@ -351,6 +494,16 @@ public partial class MainWindow : Window
                 FontSize = 10,
                 TextWrapping = TextWrapping.Wrap
             });
+            textStack.Children.Add(new TextBlock
+            {
+                Text = $"Perfis: {policy.ProfileTags}",
+                Foreground = SecondaryTextBrush,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 9.2,
+                Opacity = 0.78,
+                Margin = new Thickness(0, 2, 0, 0)
+            });
+
             Grid.SetColumn(textStack, 0);
             grid.Children.Add(textStack);
 
@@ -376,30 +529,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void ApplyRecommendedPoliciesBtn_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        SetBusy(true, "Aplicando políticas recomendadas...");
-        try
-        {
-            await Task.Run(() =>
-            {
-                foreach (var p in _policies.Where(x => x.InBalancedPreset))
-                {
-                    var (ok, msg) = GroupPolicyService.SetPolicy(p.Id, apply: true);
-                    if (ok) p.IsApplied = true;
-                    AppendLog($"  ✓ {msg}");
-                }
-            });
-            RenderPoliciesList();
-            AppendLog("Todas as políticas recomendadas (incluindo Windows Update sob demanda) foram aplicadas!");
-        }
-        finally
-        {
-            SetBusy(false);
-        }
-    }
-
     private async void RestorePoliciesBtn_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
@@ -409,15 +538,12 @@ public partial class MainWindow : Window
             await Task.Run(() => GroupPolicyService.RestoreAllPolicies(AppendLog));
             _policies = GroupPolicyService.LoadPolicies();
             RenderPoliciesList();
-            AppendLog("Políticas restauradas para o padrão original do Windows.");
+            AppendLog("Todas as políticas foram restauradas para o padrão original do Windows.");
         }
-        finally
-        {
-            SetBusy(false);
-        }
+        finally { SetBusy(false); }
     }
 
-    // ==================== ABA 4: SERVIÇOS & TAREFAS ====================
+    // ==================== ABA 4: SERVIÇOS ====================
 
     private void RenderServicesList()
     {
@@ -463,13 +589,12 @@ public partial class MainWindow : Window
             Grid.SetColumn(textStack, 0);
             grid.Children.Add(textStack);
 
-            // Switch LIGADO = serviço DESATIVADO (otimizado)
             var toggle = new CheckBox
             {
                 Style = (Style)FindResource("CompactSwitchStyle"),
                 IsChecked = svc.IsDisabled,
                 IsEnabled = svc.ExistsOnSystem,
-                ToolTip = "Ativado = serviço desabilitado para economizar recursos",
+                ToolTip = "Ligado = serviço desativado para economizar processos",
                 VerticalAlignment = VerticalAlignment.Center
             };
             toggle.Click += (_, _) =>
@@ -489,41 +614,12 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void DisableSafeServicesBtn_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        SetBusy(true, "Desativando serviços ociosos seguros...");
-        try
-        {
-            await Task.Run(() =>
-            {
-                foreach (var svc in _services.Where(s => s.ExistsOnSystem && s.DisableInBalanced))
-                {
-                    var (_, msg) = ServiceTunerService.SetServiceDisabled(svc, disable: true);
-                    AppendLog($"  ✓ {msg}");
-                }
-            });
-            RenderServicesList();
-            UpdateMetricsUi(SystemInfoService.CaptureSnapshot());
-        }
-        finally
-        {
-            SetBusy(false);
-        }
-    }
-
     private async void DisableTelemetryTasksBtn_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
         SetBusy(true, "Desativando tarefas de telemetria...");
-        try
-        {
-            await Task.Run(() => ServiceTunerService.SetTelemetryTasksEnabled(enable: false, AppendLog));
-        }
-        finally
-        {
-            SetBusy(false);
-        }
+        try { await Task.Run(() => ServiceTunerService.SetTelemetryTasksEnabled(enable: false, AppendLog)); }
+        finally { SetBusy(false); }
     }
 
     private async void RestoreServicesBtn_Click(object sender, RoutedEventArgs e)
@@ -536,72 +632,119 @@ public partial class MainWindow : Window
             RenderServicesList();
             AppendLog("Serviços e tarefas restaurados ao padrão do Windows.");
         }
-        finally
+        finally { SetBusy(false); }
+    }
+
+    // ==================== ABA 5: ESSENCIAIS (WINGET) ====================
+
+    private void RenderWingetList()
+    {
+        WingetListPanel.Children.Clear();
+        int sel = _wingetApps.Count(x => x.Selected);
+        WingetSummaryText.Text = sel > 0
+            ? $"{sel} programa(s) marcado(s) para instalar via winget"
+            : "Instalador opcional via winget — marque apenas o que o cliente precisa";
+
+        foreach (var app in _wingetApps)
         {
-            SetBusy(false);
+            var card = new Border
+            {
+                Background = CreateFrozenBrush(_theme.CardBg),
+                BorderBrush = CreateFrozenBrush(Color.FromArgb(app.Selected ? (byte)80 : (byte)24, 255, 255, 255)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(11, 7, 11, 7),
+                Margin = new Thickness(0, 0, 0, 5)
+            };
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+            titleRow.Children.Add(new TextBlock
+            {
+                Text = app.DisplayName,
+                Foreground = PrimaryTextBrush,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold
+            });
+            titleRow.Children.Add(CreatePillBadge(app.Category.ToUpperInvariant(), SkyBrush));
+            textStack.Children.Add(titleRow);
+            textStack.Children.Add(new TextBlock
+            {
+                Text = $"{app.Description}  ({app.PackageId})",
+                Foreground = MutedTextBrush,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 10
+            });
+            Grid.SetColumn(textStack, 0);
+            grid.Children.Add(textStack);
+
+            var toggle = new CheckBox
+            {
+                Style = (Style)FindResource("CompactSwitchStyle"),
+                IsChecked = app.Selected,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            toggle.Click += (_, _) =>
+            {
+                app.Selected = toggle.IsChecked == true;
+                RenderWingetList();
+            };
+            Grid.SetColumn(toggle, 1);
+            grid.Children.Add(toggle);
+
+            card.Child = grid;
+            WingetListPanel.Children.Add(card);
         }
     }
 
-    // ==================== ABA 1: KIT TÉCNICO & PRESETS ====================
+    private void SelectWingetOfficeBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var officeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Google.Chrome", "7zip.7zip", "Adobe.Acrobat.Reader.64-bit", "AnyDesk.AnyDesk"
+        };
+        foreach (var app in _wingetApps) app.Selected = officeIds.Contains(app.PackageId);
+        RenderWingetList();
+    }
 
-    private async void ApplyBalancedPresetBtn_Click(object sender, RoutedEventArgs e)
-        => await ApplyBuiltInPresetAsync(oldPcMode: false);
+    private void SelectWingetGamerBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var gamerIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Brave.Brave", "7zip.7zip", "Microsoft.VCRedist.2015+.x64", "Discord.Discord", "Valve.Steam"
+        };
+        foreach (var app in _wingetApps) app.Selected = gamerIds.Contains(app.PackageId);
+        RenderWingetList();
+    }
 
-    private async void ApplyOldPcPresetBtn_Click(object sender, RoutedEventArgs e)
-        => await ApplyBuiltInPresetAsync(oldPcMode: true);
+    private void ClearWingetBtn_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var app in _wingetApps) app.Selected = false;
+        RenderWingetList();
+    }
 
-    private async Task ApplyBuiltInPresetAsync(bool oldPcMode)
+    private async void InstallWingetBtn_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
-        string label = oldPcMode ? "PC Antigo (Máxima Leveza)" : "Padrão Técnico (Equilibrado)";
-        SetBusy(true, $"Aplicando perfil {label}...");
-        AppendLog($"=== Iniciando perfil: {label} ===");
+        int count = _wingetApps.Count(x => x.Selected);
+        if (count == 0) { AppendLog("Marque ao menos um programa para instalar via winget."); return; }
 
+        SetBusy(true, $"Instalando {count} programa(s) via winget...");
         try
         {
-            await Task.Run(() =>
-            {
-                // 1. Políticas
-                foreach (var p in _policies)
-                {
-                    bool shouldApply = oldPcMode ? p.InOldPcPreset : p.InBalancedPreset;
-                    if (shouldApply)
-                    {
-                        var (ok, msg) = GroupPolicyService.SetPolicy(p.Id, apply: true);
-                        if (ok) p.IsApplied = true;
-                        AppendLog($"  ✓ {msg}");
-                    }
-                }
-
-                // 2. Serviços seguros
-                foreach (var svc in _services.Where(s => s.ExistsOnSystem && (oldPcMode ? s.DisableInOldPc : s.DisableInBalanced)))
-                {
-                    var (_, msg) = ServiceTunerService.SetServiceDisabled(svc, disable: true);
-                    AppendLog($"  ✓ {msg}");
-                }
-
-                // 3. Tarefas de telemetria
-                ServiceTunerService.SetTelemetryTasksEnabled(enable: false, AppendLog);
-
-                // 4. Debloat seguro
-                foreach (var app in _apps) app.SelectedForRemoval = app.IsInstalled && app.RecommendedRemove;
-                AppDebloatService.RemoveSelectedApps(_apps, AppendLog);
-
-                // 5. Limpeza pós-manutenção
-                MaintenanceKitService.RunPostMaintenanceClean(AppendLog);
-            });
-
-            RenderAppsList();
-            RenderPoliciesList();
-            RenderServicesList();
-            UpdateMetricsUi(SystemInfoService.CaptureSnapshot());
-            AppendLog($"=== Perfil {label} concluído! (Recomendado reiniciar o Explorer ou o PC) ===");
+            var (ok, fail) = await Task.Run(() => WingetInstallerService.InstallSelected(_wingetApps, AppendLog));
+            RenderWingetList();
+            AppendLog($"Instalação concluída: {ok} prontos, {fail} falhas.");
         }
-        finally
-        {
-            SetBusy(false);
-        }
+        finally { SetBusy(false); }
     }
+
+    // ==================== FERRAMENTAS DE BANCADA & RELATÓRIO ====================
 
     private async void RestoreWindowsBtn_Click(object sender, RoutedEventArgs e)
     {
@@ -621,10 +764,7 @@ public partial class MainWindow : Window
             UpdateMetricsUi(SystemInfoService.CaptureSnapshot());
             AppendLog("Sistema restaurado para o padrão original do Windows.");
         }
-        finally
-        {
-            SetBusy(false);
-        }
+        finally { SetBusy(false); }
     }
 
     private async void CreateRestorePointBtn_Click(object sender, RoutedEventArgs e)
@@ -637,10 +777,31 @@ public partial class MainWindow : Window
             var (_, msg) = await Task.Run(() => MaintenanceKitService.CreateRestorePoint($"KlinWin {DateTime.Now:dd-MM-yyyy HH-mm}"));
             AppendLog(msg);
         }
-        finally
+        finally { SetBusy(false); }
+    }
+
+    private void GenerateReportBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog
         {
-            SetBusy(false);
-        }
+            Title = "Salvar Relatório de Manutenção (HTML)",
+            Filter = "Relatório HTML (*.html)|*.html",
+            FileName = $"Relatorio-KlinWin-{DateTime.Now:yyyy-MM-dd-HHmm}.html"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        var after = SystemInfoService.CaptureSnapshot();
+        MaintenanceKitService.GenerateHtmlReport(
+            dlg.FileName,
+            _initialSnapshot,
+            after,
+            _lastAppliedProfileLabel,
+            _policies.Where(p => p.IsApplied).Select(p => p.Title),
+            _services.Where(s => s.IsDisabled).Select(s => $"{s.DisplayName} ({s.ServiceName})"),
+            LogTextBox.Text);
+
+        AppendLog($"Relatório técnico gerado: {dlg.FileName}");
+        try { Process.Start(new ProcessStartInfo(dlg.FileName) { UseShellExecute = true }); } catch { }
     }
 
     private void ExportPresetBtn_Click(object sender, RoutedEventArgs e)
@@ -655,10 +816,11 @@ public partial class MainWindow : Window
 
         var preset = new TechnicianPreset
         {
-            Name = "Meu Padrão Técnico",
+            Name = _lastAppliedProfileLabel,
             RemoveAppPatterns = _apps.Where(a => a.SelectedForRemoval).Select(a => a.PackagePattern).ToList(),
             EnabledPolicies = _policies.Where(p => p.IsApplied).Select(p => p.Id).ToList(),
             DisabledServices = _services.Where(s => s.IsDisabled).Select(s => s.ServiceName).ToList(),
+            WingetPackageIds = _wingetApps.Where(w => w.Selected).Select(w => w.PackageId).ToList(),
             DisableTelemetryTasks = true
         };
         MaintenanceKitService.ExportPreset(dlg.FileName, preset);
@@ -676,12 +838,9 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() != true) return;
 
         var preset = MaintenanceKitService.ImportPreset(dlg.FileName);
-        if (preset == null)
-        {
-            AppendLog("Arquivo de preset inválido.");
-            return;
-        }
+        if (preset == null) { AppendLog("Arquivo de preset inválido."); return; }
 
+        _lastAppliedProfileLabel = preset.Name;
         SetBusy(true, $"Aplicando preset '{preset.Name}'...");
         AppendLog($"=== Aplicando preset importado: {preset.Name} ===");
         try
@@ -709,50 +868,61 @@ public partial class MainWindow : Window
                 if (preset.DisableTelemetryTasks)
                     ServiceTunerService.SetTelemetryTasksEnabled(enable: false, AppendLog);
 
-                var patSet = new HashSet<string>(preset.RemoveAppPatterns, StringComparer.OrdinalIgnoreCase);
-                foreach (var app in _apps) app.SelectedForRemoval = app.IsInstalled && patSet.Contains(app.PackagePattern);
-                AppDebloatService.RemoveSelectedApps(_apps, AppendLog);
+                if (preset.RemoveAppPatterns.Count > 0)
+                {
+                    var patSet = new HashSet<string>(preset.RemoveAppPatterns, StringComparer.OrdinalIgnoreCase);
+                    foreach (var app in _apps) app.SelectedForRemoval = app.IsInstalled && patSet.Contains(app.PackagePattern);
+                    AppDebloatService.RemoveSelectedApps(_apps, AppendLog);
+                }
+
+                if (preset.WingetPackageIds != null && preset.WingetPackageIds.Count > 0)
+                {
+                    var idSet = new HashSet<string>(preset.WingetPackageIds, StringComparer.OrdinalIgnoreCase);
+                    foreach (var w in _wingetApps) w.Selected = idSet.Contains(w.PackageId);
+                    WingetInstallerService.InstallSelected(_wingetApps, AppendLog);
+                }
             });
 
             RenderAppsList();
             RenderPoliciesList();
             RenderServicesList();
+            RenderWingetList();
             UpdateMetricsUi(SystemInfoService.CaptureSnapshot());
             AppendLog("=== Preset importado aplicado com sucesso! ===");
         }
-        finally
-        {
-            SetBusy(false);
-        }
+        finally { SetBusy(false); }
     }
 
     private async void PostCleanBtn_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
-        SetBusy(true, "Executando limpeza pós-manutenção...");
+        SetBusy(true, "Executando limpeza + DNS + RAM...");
         try
         {
             await Task.Run(() => MaintenanceKitService.RunPostMaintenanceClean(AppendLog));
             UpdateMetricsUi(SystemInfoService.CaptureSnapshot());
         }
-        finally
+        finally { SetBusy(false); }
+    }
+
+    private async void WinSxSCleanBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy) return;
+        SetBusy(true, "Limpando WinSxS via DISM (aguarde)...");
+        try
         {
-            SetBusy(false);
+            await Task.Run(() => MaintenanceKitService.RunWinSxSCleanup(AppendLog));
+            UpdateMetricsUi(SystemInfoService.CaptureSnapshot());
         }
+        finally { SetBusy(false); }
     }
 
     private async void RepairSystemBtn_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
         SetBusy(true, "Executando DISM + SFC (aguarde)...");
-        try
-        {
-            await Task.Run(() => MaintenanceKitService.RunSystemIntegrityRepair(AppendLog));
-        }
-        finally
-        {
-            SetBusy(false);
-        }
+        try { await Task.Run(() => MaintenanceKitService.RunSystemIntegrityRepair(AppendLog)); }
+        finally { SetBusy(false); }
     }
 
     private void RestartExplorerBtn_Click(object sender, RoutedEventArgs e)
