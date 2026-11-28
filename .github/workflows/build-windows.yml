@@ -1,0 +1,40 @@
+name: Build & Release KlinWin Windows (WPF .NET 8)
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+      - name: Configurar .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Publicar KlinWin.exe nativo (WPF .NET 8)
+        run: |
+          dotnet publish KlinWinWpf/KlinWin.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
+      - name: Empacotar KlinWin-Windows.zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/pkg/KlinWin | Out-Null
+          Copy-Item dist/KlinWin.exe dist/pkg/KlinWin/KlinWin.exe
+          Compress-Archive -Path dist/pkg/KlinWin -DestinationPath dist/KlinWin-Windows.zip -Force
+      - name: Publicar artefato KlinWin-Windows.zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: KlinWin-Windows-ZIP
+          path: dist/KlinWin-Windows.zip
+      - name: Publicar GitHub Release (para Auto-Update)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/KlinWin.exe
+            dist/KlinWin-Windows.zip
