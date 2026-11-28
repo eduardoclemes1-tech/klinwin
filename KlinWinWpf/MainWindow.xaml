@@ -103,13 +103,14 @@
                         </Border>
                     </UniformGrid>
 
-                    <!-- Navegação 5 Módulos -->
-                    <UniformGrid Columns="5">
-                        <Button x:Name="TabKitBtn" Tag="kit" Content="🧰 Perfis &amp; Kit" Style="{StaticResource NavTabStyle}" Margin="0,0,5,0" Click="NavTab_Click"/>
-                        <Button x:Name="TabAppsBtn" Tag="apps" Content="📦 Apps Padrão" Style="{StaticResource NavTabStyle}" Margin="0,0,5,0" Click="NavTab_Click"/>
-                        <Button x:Name="TabPoliciesBtn" Tag="policies" Content="🛡️ Políticas" Style="{StaticResource NavTabStyle}" Margin="0,0,5,0" Click="NavTab_Click"/>
-                        <Button x:Name="TabServicesBtn" Tag="services" Content="⚙️ Serviços" Style="{StaticResource NavTabStyle}" Margin="0,0,5,0" Click="NavTab_Click"/>
-                        <Button x:Name="TabWingetBtn" Tag="winget" Content="⬇️ Essenciais" Style="{StaticResource NavTabStyle}" Click="NavTab_Click"/>
+                    <!-- Navegação 6 Módulos -->
+                    <UniformGrid Columns="6">
+                        <Button x:Name="TabKitBtn" Tag="kit" Content="🧰 Perfis" Style="{StaticResource NavTabStyle}" Padding="6,6" Margin="0,0,4,0" Click="NavTab_Click"/>
+                        <Button x:Name="TabAppsBtn" Tag="apps" Content="📦 Apps" Style="{StaticResource NavTabStyle}" Padding="6,6" Margin="0,0,4,0" Click="NavTab_Click"/>
+                        <Button x:Name="TabPoliciesBtn" Tag="policies" Content="🛡️ Políticas" Style="{StaticResource NavTabStyle}" Padding="6,6" Margin="0,0,4,0" Click="NavTab_Click"/>
+                        <Button x:Name="TabServicesBtn" Tag="services" Content="⚙️ Serviços" Style="{StaticResource NavTabStyle}" Padding="6,6" Margin="0,0,4,0" Click="NavTab_Click"/>
+                        <Button x:Name="TabBootBtn" Tag="boot" Content="🚀 Boot" Style="{StaticResource NavTabStyle}" Padding="6,6" Margin="0,0,4,0" Click="NavTab_Click"/>
+                        <Button x:Name="TabWingetBtn" Tag="winget" Content="⬇️ Essenciais" Style="{StaticResource NavTabStyle}" Padding="6,6" Click="NavTab_Click"/>
                     </UniformGrid>
                 </StackPanel>
             </Border>
@@ -210,21 +211,29 @@
                                 </Border>
                             </UniformGrid>
 
-                            <!-- Ações de Bancada (Segurança, Presets, Relatório e Reparo) -->
+                            <!-- Resumo de Hardware (Somente leitura) -->
+                            <Border Background="#62141222" BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="3" Padding="10,7" Margin="0,0,0,8">
+                                <TextBlock x:Name="HardwareSummaryText"
+                                           Text="🖥️ Coletando diagnóstico de CPU, GPU, RAM e saúde do SSD..."
+                                           Foreground="#C8C4DC" FontFamily="Segoe UI" FontSize="10" TextTrimming="CharacterEllipsis"/>
+                            </Border>
+
+                            <!-- Ações de Bancada (Segurança, Presets, Relatório, Drivers e Reparo) -->
                             <Border Background="#7A1C1A28" BorderBrush="#24FFFFFF" BorderThickness="1" CornerRadius="3" Padding="12,10">
                                 <StackPanel>
-                                    <TextBlock Text="Ferramentas de Bancada, Relatório &amp; Reversão" Foreground="#F4F4F8" FontFamily="Segoe UI" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <TextBlock Text="Ferramentas de Bancada, Drivers, Relatório &amp; Reversão" Foreground="#F4F4F8" FontFamily="Segoe UI" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,8"/>
                                     <UniformGrid Columns="4" Margin="0,0,0,6">
                                         <Button x:Name="CreateRestorePointBtn" Content="🛡️ Ponto Restauração" Style="{StaticResource PillButtonStyle}" Height="30" Margin="0,0,5,0" Click="CreateRestorePointBtn_Click"/>
-                                        <Button x:Name="GenerateReportBtn" Content="📋 Relatório HTML" Style="{StaticResource PillButtonStyle}" Height="30" Margin="2,0,3,0" Click="GenerateReportBtn_Click"/>
-                                        <Button Content="💾 Exportar Preset" Style="{StaticResource PillButtonStyle}" Height="30" Margin="3,0,2,0" Click="ExportPresetBtn_Click"/>
-                                        <Button Content="📂 Importar Preset" Style="{StaticResource PillButtonStyle}" Height="30" Margin="5,0,0,0" Click="ImportPresetBtn_Click"/>
-                                    </UniformGrid>
-                                    <UniformGrid Columns="4">
-                                        <Button x:Name="PostCleanBtn" Content="🧹 Limpeza + RAM" Style="{StaticResource PillButtonStyle}" Height="30" Margin="0,0,5,0" Click="PostCleanBtn_Click"/>
-                                        <Button x:Name="WinSxSCleanBtn" Content="📦 Limpar WinSxS" Style="{StaticResource PillButtonStyle}" Height="30" Margin="2,0,3,0" Click="WinSxSCleanBtn_Click"/>
-                                        <Button x:Name="RepairSystemBtn" Content="🩺 DISM + SFC" Style="{StaticResource PillButtonStyle}" Height="30" Margin="3,0,2,0" Click="RepairSystemBtn_Click"/>
+                                        <Button x:Name="BackupDriversBtn" Content="💿 Backup Drivers" Style="{StaticResource PillButtonStyle}" Height="30" Margin="2,0,3,0" Click="BackupDriversBtn_Click"/>
+                                        <Button x:Name="GenerateReportBtn" Content="📋 Relatório HTML" Style="{StaticResource PillButtonStyle}" Height="30" Margin="3,0,2,0" Click="GenerateReportBtn_Click"/>
                                         <Button x:Name="RestoreWindowsBtn" Content="↺ Restaurar Padrão" Style="{StaticResource PillButtonStyle}" Height="30" Margin="5,0,0,0" Click="RestoreWindowsBtn_Click"/>
+                                    </UniformGrid>
+                                    <UniformGrid Columns="5">
+                                        <Button x:Name="PostCleanBtn" Content="🧹 Limpeza + RAM" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="6,4" Height="28" Margin="0,0,4,0" Click="PostCleanBtn_Click"/>
+                                        <Button x:Name="WinSxSCleanBtn" Content="📦 Limpar WinSxS" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="6,4" Height="28" Margin="2,0,2,0" Click="WinSxSCleanBtn_Click"/>
+                                        <Button x:Name="RepairSystemBtn" Content="🩺 DISM + SFC" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="6,4" Height="28" Margin="2,0,2,0" Click="RepairSystemBtn_Click"/>
+                                        <Button Content="💾 Exportar Preset" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="6,4" Height="28" Margin="2,0,2,0" Click="ExportPresetBtn_Click"/>
+                                        <Button Content="📂 Importar Preset" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="6,4" Height="28" Margin="4,0,0,0" Click="ImportPresetBtn_Click"/>
                                     </UniformGrid>
                                 </StackPanel>
                             </Border>
@@ -279,7 +288,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="FilterAllPolBtn" Tag="all" Content="Todas (18)" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Margin="0,0,4,0" Click="PolicyFilterBtn_Click"/>
+                                    <Button x:Name="FilterAllPolBtn" Tag="all" Content="Todas (20)" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Margin="0,0,4,0" Click="PolicyFilterBtn_Click"/>
                                     <Button x:Name="FilterOfficePolBtn" Tag="office" Content="💼 Escritório" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Margin="0,0,4,0" Click="PolicyFilterBtn_Click"/>
                                     <Button x:Name="FilterGamerPolBtn" Tag="gamer" Content="🎮 Gamer" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Margin="0,0,4,0" Click="PolicyFilterBtn_Click"/>
                                     <Button x:Name="FilterOldPcPolBtn" Tag="oldpc" Content="💻 PC Antigo" Style="{StaticResource PillButtonStyle}" FontSize="10.5" Padding="8,4" Margin="0,0,4,0" Click="PolicyFilterBtn_Click"/>
@@ -324,7 +333,30 @@
                         </ScrollViewer>
                     </Grid>
 
-                    <!-- ========== ABA 5: ESSENCIAIS PÓS-FORMATAÇÃO (WINGET) ========== -->
+                    <!-- ========== ABA 5: GERENCIADOR DE BOOT (INICIALIZAÇÃO) ========== -->
+                    <Grid x:Name="BootTabPanel" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0" Background="#55181624" BorderBrush="#20FFFFFF" BorderThickness="0,0,0,1" Padding="14,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="BootSummaryText" Text="Programas na inicialização do Windows (StartupApproved — reversível sem desinstalar)" Foreground="#DCD8EE" FontFamily="Segoe UI" FontSize="11" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Content="Recarregar" Style="{StaticResource PillButtonStyle}" Click="RefreshBootBtn_Click"/>
+                            </Grid>
+                        </Border>
+
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Padding="14,8">
+                            <StackPanel x:Name="StartupListPanel"/>
+                        </ScrollViewer>
+                    </Grid>
+
+                    <!-- ========== ABA 6: ESSENCIAIS PÓS-FORMATAÇÃO (WINGET) ========== -->
                     <Grid x:Name="WingetTabPanel" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>

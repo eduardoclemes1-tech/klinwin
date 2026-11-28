@@ -26,13 +26,14 @@ Cada cliente tem uma necessidade — por isso o **KlinWin v1.1.0** classifica to
 - **💻 PC Antigo (4–8 GB RAM / HD):** Modo Visual Leve (sem transparência pesada + menus rápidos), desativa `SysMain`, reduz processos de fundo e limpa temporários.
 - **🛡️ Segurança & Privacidade (Hardening):** ativa bloqueio PUA no Windows Defender, fecha brechas legadas (SMBv1 e Assistência Remota), bloqueia AutoRun de pendrives, mostra extensões (previne `.pdf.exe`) e reduz telemetria/Recall.
 
-## 🧰 Os 5 Módulos do KlinWin
+## 🧰 Os 6 Módulos do KlinWin (`v1.2.0`)
 
-1. **Perfis & Kit Técnico:** 4 perfis prontos + Ponto de Restauração em 1 clique + **Relatório de Manutenção HTML (Antes × Depois)** para enviar ao cliente + Exportar/Importar Preset `.json` + Limpeza + **Limpar WinSxS (DISM)** + **DISM + SFC** + Restaurar Padrão do Windows.
-2. **Apps Padrão (Debloat Seguro):** remove apenas bloat real (Clipchamp, Bing, Solitaire, Copilot, Widgets, etc.) com **blindagem nativa fixa** que nunca toca em Relógio, Câmera, Calculadora, Fotos, Microsoft Store, Paint, Bloco de Notas, Captura de Tela e Segurança do Windows.
-3. **Políticas (`gpedit` — Pro e Home):** 18 políticas oficiais filtráveis por perfil, todas 100% reversíveis, incluindo **Windows Update sob Demanda (`AUOptions=2` + sem reinício surpresa)**, Sensor de Armazenamento semanal e limpeza do menu de contexto.
+1. **Perfis & Kit Técnico:** 4 perfis prontos + **Diagnóstico de Hardware** (CPU, GPU, RAM, saúde SMART do SSD e bateria) + Ponto de Restauração + **Backup de Drivers em 1 clique (`DISM /Export-Driver`)** + **Relatório de Manutenção HTML (Antes × Depois)** + Exportar/Importar Preset `.json` + Limpeza + **Limpar WinSxS** + **DISM + SFC** + Restaurar Padrão.
+2. **Apps Padrão (Debloat Seguro):** remove apenas bloat real com **blindagem nativa fixa** que nunca toca em Relógio, Câmera, Calculadora, Fotos, Microsoft Store, Paint, Bloco de Notas, Captura de Tela e Segurança do Windows.
+3. **Políticas (`gpedit` — Pro e Home):** **20 políticas oficiais** filtráveis por perfil, incluindo **Windows Update sob Demanda (`AUOptions=2`)**, **Desativar Edge/Chrome em Segundo Plano (Startup Boost Off)**, **Agrupamento de `svchost.exe`** (reduz 30–70 processos sem perder funções!), Sensor de Armazenamento semanal e Hardening seguro.
 4. **Serviços & Tarefas:** apenas serviços realmente ociosos e tarefas de telemetria — nunca toca em SmartCard/Token A3, Impressora, Áudio, Rede, Windows Update ou Defender.
-5. **Essenciais (`winget`):** instalador pós-formatação 100% opcional (Chrome, Firefox, Brave, 7-Zip, WinRAR, VLC, Adobe Reader, LibreOffice, AnyDesk, Visual C++ Redist, Discord, Steam).
+5. **Boot (Gerenciador de Inicialização):** lista programas do boot com ícones reais via `StartupApproved` nativo para desativar sem desinstalar.
+6. **Essenciais (`winget`):** instalador pós-formatação 100% opcional (Chrome, Firefox, Brave, 7-Zip, WinRAR, VLC, Adobe Reader, LibreOffice, AnyDesk, Visual C++ Redist, Discord, Steam).
 
 ## 📄 Licença
 

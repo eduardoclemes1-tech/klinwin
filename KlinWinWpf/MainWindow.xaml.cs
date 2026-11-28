@@ -11,6 +11,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using KlinWin.Models;
 using KlinWin.Services;
+using Forms = System.Windows.Forms;
 
 namespace KlinWin;
 
@@ -37,9 +38,11 @@ public partial class MainWindow : Window
     private List<BloatAppItem> _apps = new();
     private List<PolicyItem> _policies = new();
     private List<ServiceItem> _services = new();
+    private List<StartupEntry> _startupEntries = new();
     private List<WingetAppItem> _wingetApps = new();
 
     private SystemSnapshot _initialSnapshot;
+    private HardwareSummary _hardwareSummary = new();
     private string _activeTab = "kit";
     private string _policyFilter = "all";
     private string _lastAppliedProfileLabel = "Personalizado";
@@ -77,12 +80,14 @@ public partial class MainWindow : Window
         UpdatePolicyFilterButtons();
         RenderPoliciesList();
         RenderServicesList();
+        RefreshStartupList();
         RenderWingetList();
 
         AppendLog($"KlinWin v{App.AppVersion} iniciado em {_initialSnapshot.WindowsVersionLabel} (Modo Administrador).");
         AppendLog($"Baseline: {_initialSnapshot.ProcessCount} processos | RAM {_initialSnapshot.RamUsedGb:0.0}/{_initialSnapshot.RamTotalGb:0.0} GB | Disco C: {_initialSnapshot.DiskFreeGb:0.0} GB livres.");
 
         _ = ScanAppsAsync();
+        _ = LoadHardwareSummaryAsync();
         _ = CheckUpdatesAsync();
     }
 
@@ -156,6 +161,7 @@ public partial class MainWindow : Window
         ApplySecurityBtn.IsEnabled = !busy;
         RestoreWindowsBtn.IsEnabled = !busy;
         CreateRestorePointBtn.IsEnabled = !busy;
+        BackupDriversBtn.IsEnabled = !busy;
         GenerateReportBtn.IsEnabled = !busy;
         PostCleanBtn.IsEnabled = !busy;
         WinSxSCleanBtn.IsEnabled = !busy;
@@ -190,13 +196,14 @@ public partial class MainWindow : Window
         AppsTabPanel.Visibility = tab == "apps" ? Visibility.Visible : Visibility.Collapsed;
         PoliciesTabPanel.Visibility = tab == "policies" ? Visibility.Visible : Visibility.Collapsed;
         ServicesTabPanel.Visibility = tab == "services" ? Visibility.Visible : Visibility.Collapsed;
+        BootTabPanel.Visibility = tab == "boot" ? Visibility.Visible : Visibility.Collapsed;
         WingetTabPanel.Visibility = tab == "winget" ? Visibility.Visible : Visibility.Collapsed;
         UpdateNavStyles();
     }
 
     private void UpdateNavStyles()
     {
-        var tabs = new[] { TabKitBtn, TabAppsBtn, TabPoliciesBtn, TabServicesBtn, TabWingetBtn };
+        var tabs = new[] { TabKitBtn, TabAppsBtn, TabPoliciesBtn, TabServicesBtn, TabBootBtn, TabWingetBtn };
         var activeBg = CreateFrozenBrush(_theme.Accent);
 
         foreach (var btn in tabs)
@@ -635,7 +642,132 @@ public partial class MainWindow : Window
         finally { SetBusy(false); }
     }
 
-    // ==================== ABA 5: ESSENCIAIS (WINGET) ====================
+    // ==================== ABA 5: GERENCIADOR DE BOOT ====================
+
+    private void RefreshBootBtn_Click(object sender, RoutedEventArgs e) => RefreshStartupList();
+
+    private void RefreshStartupList()
+    {
+        _startupEntries = StartupManagerService.LoadStartupEntries();
+        StartupListPanel.Children.Clear();
+        int activeCount = _startupEntries.Count(x => x.IsEnabled);
+        BootSummaryText.Text = $"{_startupEntries.Count} programas no boot • {activeCount} ativos (desative para reduzir processos ao ligar)";
+
+        foreach (var entry in _startupEntries)
+        {
+            var card = new Border
+            {
+                Background = CreateFrozenBrush(_theme.CardBg),
+                BorderBrush = CreateFrozenBrush(Color.FromArgb(26, 255, 255, 255)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(11, 7, 11, 7),
+                Margin = new Thickness(0, 0, 0, 5)
+            };
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var exeIcon = IconService.GetExeIcon(entry.ExePath);
+            if (exeIcon != null)
+            {
+                var img = new Image { Source = exeIcon, Width = 18, Height = 18, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(img, 0);
+                grid.Children.Add(img);
+            }
+            else
+            {
+                var glyph = new TextBlock
+                {
+                    Text = "\uE756",
+                    FontFamily = new FontFamily("Segoe MDL2 Assets"),
+                    FontSize = 14,
+                    Foreground = MutedTextBrush,
+                    Margin = new Thickness(0, 0, 10, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(glyph, 0);
+                grid.Children.Add(glyph);
+            }
+
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+            titleRow.Children.Add(new TextBlock
+            {
+                Text = entry.Name,
+                Foreground = entry.IsEnabled ? PrimaryTextBrush : MutedTextBrush,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 11.5,
+                FontWeight = FontWeights.SemiBold
+            });
+            titleRow.Children.Add(CreatePillBadge(entry.RegistryScope, entry.RegistryScope == "HKLM" ? AmberBrush : SkyBrush));
+            textStack.Children.Add(titleRow);
+            textStack.Children.Add(new TextBlock
+            {
+                Text = string.IsNullOrEmpty(entry.ExePath) ? entry.Command : entry.ExePath,
+                Foreground = MutedTextBrush,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 9.8,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            Grid.SetColumn(textStack, 1);
+            grid.Children.Add(textStack);
+
+            var toggle = new CheckBox
+            {
+                Style = (Style)FindResource("CompactSwitchStyle"),
+                IsChecked = entry.IsEnabled,
+                ToolTip = "Desligue para impedir o app de abrir junto com o Windows",
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            toggle.Click += (_, _) =>
+            {
+                bool wantEnable = toggle.IsChecked == true;
+                var (ok, msg) = StartupManagerService.SetEntryEnabled(entry, wantEnable);
+                if (!ok) toggle.IsChecked = entry.IsEnabled;
+                AppendLog(msg);
+                int act = _startupEntries.Count(x => x.IsEnabled);
+                BootSummaryText.Text = $"{_startupEntries.Count} programas no boot • {act} ativos (desative para reduzir processos ao ligar)";
+            };
+            Grid.SetColumn(toggle, 2);
+            grid.Children.Add(toggle);
+
+            card.Child = grid;
+            StartupListPanel.Children.Add(card);
+        }
+    }
+
+    private async Task LoadHardwareSummaryAsync()
+    {
+        var hw = await Task.Run(HardwareDiagService.CollectSummary);
+        _hardwareSummary = hw;
+        HardwareSummaryText.Text = $"🖥️ {hw.CpuName}  •  {hw.RamSpec}  •  {hw.GpuName}  •  {hw.DiskHealth}";
+        HardwareSummaryText.ToolTip =
+            $"CPU: {hw.CpuName}\nGPU: {hw.GpuName}\nRAM: {hw.RamSpec}\nPlaca-mãe: {hw.Motherboard}\nDisco: {hw.DiskHealth}\nBateria: {hw.BatteryInfo}";
+    }
+
+    private async void BackupDriversBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy) return;
+        using var dlg = new Forms.FolderBrowserDialog
+        {
+            Description = "Escolha a pasta (ex.: no pendrive) para salvar o backup de drivers do PC",
+            UseDescriptionForTitle = true
+        };
+        if (dlg.ShowDialog() != Forms.DialogResult.OK || string.IsNullOrWhiteSpace(dlg.SelectedPath)) return;
+
+        string dest = System.IO.Path.Combine(dlg.SelectedPath, $"Drivers-{Environment.MachineName}-{DateTime.Now:yyyyMMdd}");
+        SetBusy(true, "Exportando drivers instalados via DISM...");
+        try
+        {
+            await Task.Run(() => MaintenanceKitService.ExportInstalledDrivers(dest, AppendLog));
+        }
+        finally { SetBusy(false); }
+    }
+
+    // ==================== ABA 6: ESSENCIAIS (WINGET) ====================
 
     private void RenderWingetList()
     {
@@ -795,6 +927,7 @@ public partial class MainWindow : Window
             dlg.FileName,
             _initialSnapshot,
             after,
+            _hardwareSummary,
             _lastAppliedProfileLabel,
             _policies.Where(p => p.IsApplied).Select(p => p.Title),
             _services.Where(s => s.IsDisabled).Select(s => $"{s.DisplayName} ({s.ServiceName})"),

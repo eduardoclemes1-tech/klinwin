@@ -109,6 +109,31 @@ public static class MaintenanceKitService
             : $"  ! DISM StartComponentCleanup finalizado com código {code}.");
     }
 
+    public static (bool Ok, string Message) ExportInstalledDrivers(string destinationFolder, Action<string>? onLog = null)
+    {
+        try
+        {
+            Directory.CreateDirectory(destinationFolder);
+            onLog?.Invoke($"Exportando drivers instalados para: {destinationFolder} (pode levar 1–2 minutos)...");
+            var (code, _, _) = RunCommand("dism.exe", $"/Online /Export-Driver /Destination:\"{destinationFolder}\"", 300000);
+            if (code == 0)
+            {
+                int infCount = Directory.EnumerateFiles(destinationFolder, "*.inf", SearchOption.AllDirectories).Count();
+                string msg = $"  ✓ Backup de drivers concluído ({infCount} pacotes .inf salvos em {destinationFolder}).";
+                onLog?.Invoke(msg);
+                return (true, msg);
+            }
+            string err = $"  ! DISM Export-Driver finalizou com código {code}.";
+            onLog?.Invoke(err);
+            return (false, err);
+        }
+        catch (Exception ex)
+        {
+            App.LogError("MaintenanceKitService.ExportInstalledDrivers", ex);
+            return (false, "Erro ao exportar drivers.");
+        }
+    }
+
     public static void RestartExplorer()
     {
         try
@@ -133,6 +158,7 @@ public static class MaintenanceKitService
         string filePath,
         SystemSnapshot before,
         SystemSnapshot after,
+        HardwareSummary hardware,
         string activeProfileLabel,
         System.Collections.Generic.IEnumerable<string> appliedPolicies,
         System.Collections.Generic.IEnumerable<string> disabledServices,
@@ -155,13 +181,14 @@ public static class MaintenanceKitService
 <title>Relatório de Manutenção — KlinWin</title>
 <style>
   body {{ font-family: 'Segoe UI', sans-serif; background: #0f1018; color: #f4f4f8; margin: 0; padding: 32px; }}
-  .wrap {{ max-width: 820px; margin: 0 auto; background: #181726; border: 1px solid #2e2c44; padding: 28px 32px; }}
+  .wrap {{ max-width: 840px; margin: 0 auto; background: #181726; border: 1px solid #2e2c44; padding: 28px 32px; }}
   h1 {{ margin: 0 0 4px; font-size: 22px; }}
   .sub {{ color: #a8a4be; font-size: 13px; margin-bottom: 20px; }}
-  .grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px; }}
+  .grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }}
   .card {{ background: #12111d; border: 1px solid #2a283d; padding: 14px; }}
   .lbl {{ color: #9e9ab6; font-size: 11px; text-transform: uppercase; }}
-  .val {{ font-size: 18px; font-weight: 600; margin-top: 4px; color: #6ee7b7; }}
+  .val {{ font-size: 17px; font-weight: 600; margin-top: 4px; color: #6ee7b7; }}
+  .hw {{ background: #12111d; border: 1px solid #2a283d; padding: 12px 16px; font-size: 12.5px; line-height: 1.7; color: #dcd8ee; }}
   h2 {{ font-size: 14px; color: #c4b5fd; border-bottom: 1px solid #2a283d; padding-bottom: 6px; margin-top: 22px; }}
   ul {{ margin: 8px 0 0; padding-left: 20px; line-height: 1.6; font-size: 13px; color: #dcd8ee; }}
   pre {{ background: #0c0b14; border: 1px solid #252338; padding: 12px; font-size: 11.5px; color: #c8c4de; overflow-x: auto; white-space: pre-wrap; }}
@@ -177,6 +204,16 @@ public static class MaintenanceKitService
       <div class=""card""><div class=""lbl"">Processos Ativos</div><div class=""val"">{before.ProcessCount} → {after.ProcessCount} {procDelta}</div></div>
       <div class=""card""><div class=""lbl"">Memória RAM</div><div class=""val"">{before.RamUsedGb:0.0} GB → {after.RamUsedGb:0.0} GB</div></div>
       <div class=""card""><div class=""lbl"">Disco C:\ Livre</div><div class=""val"">{after.DiskFreeGb:0.0} GB</div></div>
+    </div>
+
+    <h2>Diagnóstico de Hardware</h2>
+    <div class=""hw"">
+      <strong>CPU:</strong> {Esc(hardware.CpuName)}<br/>
+      <strong>GPU:</strong> {Esc(hardware.GpuName)}<br/>
+      <strong>Memória:</strong> {Esc(hardware.RamSpec)}<br/>
+      <strong>Placa-mãe:</strong> {Esc(hardware.Motherboard)}<br/>
+      <strong>Armazenamento / Saúde:</strong> {Esc(hardware.DiskHealth)}<br/>
+      <strong>Bateria:</strong> {Esc(hardware.BatteryInfo)}
     </div>
 
     <h2>Políticas Oficiais Ativas (100% Reversíveis)</h2>

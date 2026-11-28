@@ -94,6 +94,25 @@ public sealed class TechnicianPreset
     public bool DisableTelemetryTasks { get; set; } = true;
 }
 
+public sealed class StartupEntry
+{
+    public required string Name { get; init; }
+    public required string Command { get; init; }
+    public required string ExePath { get; init; }
+    public required string RegistryScope { get; init; } // "HKCU" ou "HKLM"
+    public bool IsEnabled { get; set; }
+}
+
+public sealed class HardwareSummary
+{
+    public string CpuName { get; init; } = "Analisando...";
+    public string GpuName { get; init; } = "Analisando...";
+    public string Motherboard { get; init; } = "Analisando...";
+    public string RamSpec { get; init; } = "Analisando...";
+    public string DiskHealth { get; init; } = "Analisando...";
+    public string BatteryInfo { get; init; } = "Desktop";
+}
+
 public sealed class SystemSnapshot
 {
     public int ProcessCount { get; init; }

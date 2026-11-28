@@ -120,6 +120,27 @@ public static class GroupPolicyService
             },
             new()
             {
+                Id = "disable_browser_background",
+                Title = "Desativar Edge & Chrome em Segundo Plano (Startup Boost Off)",
+                Description = "Elimina 6–15 processos invisíveis de navegador quando fechados. Os navegadores continuam abrindo normalmente.",
+                GroupTag = "PROCESSOS",
+                ProfileTags = "ESCRITÓRIO • GAMER • PC ANTIGO",
+                InOfficeProfile = true, InGamerProfile = true, InOldPcProfile = true, InSecurityProfile = false,
+                IsApplied = GetDword(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "StartupBoostEnabled", 1) == 0 &&
+                            GetDword(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "BackgroundModeEnabled", 1) == 0
+            },
+            new()
+            {
+                Id = "consolidate_svchost",
+                Title = "Agrupar Processos svchost.exe (Menos Processos sem Perder Funções)",
+                Description = "Reagrupa serviços internos divididos pelo Windows em PCs >4 GB RAM (reduz 30–70 processos após reiniciar; 100% reversível).",
+                GroupTag = "PROCESSOS",
+                ProfileTags = "GAMER • PC ANTIGO • OPCIONAL",
+                InOfficeProfile = false, InGamerProfile = true, InOldPcProfile = true, InSecurityProfile = false,
+                IsApplied = GetDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "SvcHostSplitThresholdInKB", 3670016) >= 67108864
+            },
+            new()
+            {
                 Id = "disable_background_apps",
                 Title = "Desativar Apps UWP em Segundo Plano (Política Global)",
                 Description = "Impede apps da Microsoft Store de consumirem RAM ociosos (não afeta programas Win32, Office ou Tokens).",
@@ -223,6 +244,36 @@ public static class GroupPolicyService
                         DeleteValue(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU", "NoAutoRebootWithLoggedOnUsers");
                         DeleteValue(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode");
                         return (true, "Windows Update restaurado para o comportamento padrão.");
+                    }
+
+                case "disable_browser_background":
+                    if (apply)
+                    {
+                        SetDword(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "StartupBoostEnabled", 0);
+                        SetDword(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "BackgroundModeEnabled", 0);
+                        SetDword(Registry.LocalMachine, @"SOFTWARE\Policies\Google\Chrome", "BackgroundModeEnabled", 0);
+                        return (true, "Edge e Chrome em segundo plano desativados (menos processos ociosos).");
+                    }
+                    else
+                    {
+                        DeleteValue(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "StartupBoostEnabled");
+                        DeleteValue(Registry.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "BackgroundModeEnabled");
+                        DeleteValue(Registry.LocalMachine, @"SOFTWARE\Policies\Google\Chrome", "BackgroundModeEnabled");
+                        return (true, "Modo em segundo plano do Edge/Chrome restaurado.");
+                    }
+
+                case "consolidate_svchost":
+                    if (apply)
+                    {
+                        // 64 GB em KB: mantém os serviços agrupados no svchost sem desativar nenhuma função do Windows
+                        SetDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "SvcHostSplitThresholdInKB", 67108864);
+                        return (true, "Agrupamento svchost aplicado (efeito total de redução de processos após reiniciar o PC).");
+                    }
+                    else
+                    {
+                        // Padrão oficial Windows 10/11 (3.5 GB em KB = 0x380000 = 3670016)
+                        SetDword(Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "SvcHostSplitThresholdInKB", 3670016);
+                        return (true, "SvcHostSplitThresholdInKB restaurado para o padrão do Windows.");
                     }
 
                 case "disable_background_apps":
