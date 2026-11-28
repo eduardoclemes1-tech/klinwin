@@ -60,8 +60,49 @@ public static class StartupManagerService
         catch { }
     }
 
+    public static bool IsProtectedStartupItem(string name, string command, out string reason)
+    {
+        string combined = $"{name} {command}";
+
+        if (combined.Contains("SecurityHealth", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("Windows Defender", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("MSASCui", StringComparison.OrdinalIgnoreCase))
+        {
+            reason = "Proteção do Windows Defender";
+            return true;
+        }
+
+        if (combined.Contains("vgtray", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("Riot Vanguard", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains(@"\Riot Vanguard\", StringComparison.OrdinalIgnoreCase))
+        {
+            reason = "Anti-cheat Riot Vanguard (necessário para Valorant/LoL)";
+            return true;
+        }
+
+        if (combined.Contains("NVDisplay", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("NvBackend", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("RadeonSoftware", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("AMDRSSrcExt", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("igfxTray", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("RtkAudUService", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("RAVCpl", StringComparison.OrdinalIgnoreCase))
+        {
+            reason = "Driver essencial de vídeo/áudio";
+            return true;
+        }
+
+        reason = "";
+        return false;
+    }
+
     public static (bool Ok, string Message) SetEntryEnabled(StartupEntry entry, bool enable)
     {
+        if (!enable && IsProtectedStartupItem(entry.Name, entry.Command, out string reason))
+        {
+            return (false, $"Protegido: {entry.Name} ({reason}) não deve ser desativado.");
+        }
+
         RegistryKey root = entry.RegistryScope.Equals("HKLM", StringComparison.OrdinalIgnoreCase)
             ? Registry.LocalMachine
             : Registry.CurrentUser;

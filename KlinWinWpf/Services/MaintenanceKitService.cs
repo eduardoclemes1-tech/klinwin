@@ -55,28 +55,40 @@ public static class MaintenanceKitService
         }
     }
 
+    private static readonly string[] ProtectedTempKeywords =
+    {
+        "vanguard", "riot", "epic", "fortnite", "easyanticheat", "battleye",
+        "nvidia", "amd", "vulkan", "d3d", "directx"
+    };
+
     public static (long FreedBytes, int DeletedFiles) RunPostMaintenanceClean(Action<string>? onLog = null)
     {
         long freed = 0;
         int deleted = 0;
+        DateTime cutoffUtc = DateTime.UtcNow.AddHours(-24);
+        bool gameRunning = SystemInfoService.IsAnyGameRunning();
 
         string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var targets = new[]
+        var targets = new (string Path, bool Guard24h, bool ProtectNames, bool SkipIfGameRunning)[]
         {
-            Path.GetTempPath(),
-            Path.Combine(winDir, "Temp"),
-            Path.Combine(winDir, "Prefetch"),
-            Path.Combine(localApp, "CrashDumps"),
-            Path.Combine(localApp, "Microsoft", "Windows", "WER", "ReportArchive"),
-            Path.Combine(localApp, "D3DSCache")
+            (Path.GetTempPath(), true, true, false),
+            (Path.Combine(winDir, "Temp"), true, true, false),
+            (Path.Combine(localApp, "CrashDumps"), false, false, false),
+            (Path.Combine(localApp, "Microsoft", "Windows", "WER", "ReportArchive"), false, false, false),
+            (Path.Combine(localApp, "D3DSCache"), true, false, true)
         };
 
-        foreach (string dir in targets)
+        foreach (var target in targets)
         {
-            if (!Directory.Exists(dir)) continue;
-            onLog?.Invoke($"Limpando {dir}...");
-            var (b, c) = CleanFolderSafe(dir, deleteRoot: false);
+            if (!Directory.Exists(target.Path)) continue;
+            if (target.SkipIfGameRunning && gameRunning)
+            {
+                onLog?.Invoke($"  • Pulando {target.Path} (jogo aberto no momento).");
+                continue;
+            }
+            onLog?.Invoke($"Limpando {target.Path}...");
+            var (b, c) = CleanFolderSafe(target.Path, deleteRoot: false, target.Guard24h, cutoffUtc, target.ProtectNames);
             freed += b;
             deleted += c;
         }
@@ -85,7 +97,7 @@ public static class MaintenanceKitService
         RunCommand("ipconfig.exe", "/flushdns", 5000);
         long ramFreed = SystemInfoService.TrimWorkingSets();
 
-        onLog?.Invoke($"  ✓ Limpeza concluída: {SystemInfoService.FormatBytes(freed)} ({deleted} arquivos) + DNS limpo + {SystemInfoService.FormatBytes(ramFreed)} RAM aliviados.");
+        onLog?.Invoke($"  ✓ Limpeza concluída: {SystemInfoService.FormatBytes(freed)} ({deleted} arquivos) + DNS limpo + {SystemInfoService.FormatBytes(ramFreed)} RAM aliviados (Prefetch e processos de vídeo/jogos preservados).");
         return (freed, deleted);
     }
 
@@ -240,7 +252,17 @@ public static class MaintenanceKitService
         return JsonSerializer.Deserialize<TechnicianPreset>(json, JsonOpts);
     }
 
-    private static (long Freed, int Deleted) CleanFolderSafe(string dir, bool deleteRoot)
+    private static bool HasProtectedTempKeyword(string name)
+    {
+        foreach (string kw in ProtectedTempKeywords)
+        {
+            if (name.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private static (long Freed, int Deleted) CleanFolderSafe(string dir, bool deleteRoot, bool guard24h, DateTime cutoffUtc, bool protectNames)
     {
         long freed = 0;
         int deleted = 0;
@@ -250,7 +272,9 @@ public static class MaintenanceKitService
             {
                 try
                 {
+                    if (protectNames && HasProtectedTempKeyword(Path.GetFileName(file))) continue;
                     var fi = new FileInfo(file);
+                    if (guard24h && fi.LastWriteTimeUtc > cutoffUtc) continue;
                     long len = fi.Length;
                     if (fi.IsReadOnly) fi.IsReadOnly = false;
                     fi.Delete();
@@ -266,7 +290,8 @@ public static class MaintenanceKitService
                 {
                     var di = new DirectoryInfo(sub);
                     if (di.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
-                    var res = CleanFolderSafe(sub, deleteRoot: true);
+                    if (protectNames && HasProtectedTempKeyword(di.Name)) continue;
+                    var res = CleanFolderSafe(sub, deleteRoot: true, guard24h, cutoffUtc, protectNames);
                     freed += res.Freed;
                     deleted += res.Deleted;
                 }

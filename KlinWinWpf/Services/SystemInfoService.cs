@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -11,6 +12,62 @@ public static class SystemInfoService
 {
     private const uint ProcessSetQuota = 0x0100;
     private const uint ProcessQueryLimitedInfo = 0x1000;
+
+    /// <summary>
+    /// Lista blindada de processos que NUNCA sofrem EmptyWorkingSet:
+    /// compositor de vídeo (dwm), shell, drivers de GPU, áudio, overlays e anti-cheats/jogos.
+    /// Evita tela preta, travamento do DWM ou conflito com Vanguard/EAC/BattlEye.
+    /// </summary>
+    private static readonly HashSet<string> ProtectedProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "dwm", "explorer", "csrss", "wininit", "winlogon", "services", "lsass", "smss",
+        "svchost", "sihost", "fontdrvhost", "audiodg", "conhost", "RuntimeBroker",
+        "ShellExperienceHost", "StartMenuExperienceHost", "TextInputHost", "ctfmon",
+        "SearchHost", "SearchApp", "ApplicationFrameHost", "SystemSettings",
+        "GameBar", "GameBarPresenceWriter", "WidgetService", "Widgets",
+        "Taskmgr", "System", "Idle", "Registry", "Memory Compression",
+        "SecurityHealthService", "SecurityHealthSystray", "MsMpEng", "NisSrv",
+
+        // Drivers de GPU (NVIDIA / AMD / Intel)
+        "NVDisplay.Container", "nvcontainer", "NVIDIA Web Helper", "NVIDIA Share", "nvsphelper64",
+        "RadeonSoftware", "AMDRSServ", "AMDRSSrcExt", "atiesrxx", "atieclxx", "cncmd",
+        "igfxEM", "igfxHK", "igfxTray", "IntelGraphicsSoftware",
+
+        // Overlays e periféricos
+        "Discord", "DiscordPTB", "DiscordCanary", "obs64", "obs32", "MedalEncoder",
+        "Overwolf", "OverwolfBrowser", "RTSS", "MSIAfterburner",
+        "SteelSeriesGG", "RazerCentral", "lghub_agent", "iCUE",
+
+        // Anti-cheats de kernel, launchers e jogos
+        "vgc", "vgtray", "RiotClientServices", "RiotClientUx", "RiotClientCrashHandler",
+        "VALORANT", "VALORANT-Win64-Shipping", "LeagueClient", "LeagueClientUx", "League of Legends",
+        "EasyAntiCheat", "EasyAntiCheat_EOS", "BEService", "BEDaisy",
+        "FortniteClient-Win64-Shipping", "FortniteClient-Win64-Shipping_EAC_EOS", "FortniteLauncher",
+        "EpicGamesLauncher", "EpicWebHelper", "steam", "steamwebhelper", "steamservice",
+        "cs2", "GTA5", "dota2", "Overwatch", "RocketLeague", "RobloxPlayerBeta",
+        "javaw", "eldenring", "Cyberpunk2077", "r5apex", "RainbowSix", "TslGame"
+    };
+
+    private static readonly string[] ProtectedPrefixes =
+    {
+        "VALORANT", "Fortnite", "Riot", "Epic", "EasyAntiCheat", "BattlEye",
+        "NVIDIA", "nvcontainer", "NVDisplay", "nvsphelper",
+        "AMDRS", "Radeon", "igfx", "IntelGraphics", "Discord"
+    };
+
+    private static readonly HashSet<string> KnownGameProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "VALORANT", "VALORANT-Win64-Shipping", "League of Legends",
+        "FortniteClient-Win64-Shipping", "FortniteClient-Win64-Shipping_EAC_EOS",
+        "cs2", "GTA5", "r5apex", "RocketLeague", "eldenring", "Cyberpunk2077",
+        "Overwatch", "dota2", "RainbowSix", "TslGame", "RobloxPlayerBeta", "javaw"
+    };
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
     private struct MemoryStatusEx
@@ -99,15 +156,68 @@ public static class SystemInfoService
         }
     }
 
+    public static bool IsProtectedProcess(string processName)
+    {
+        if (string.IsNullOrWhiteSpace(processName)) return true;
+        if (ProtectedProcesses.Contains(processName)) return true;
+        foreach (string prefix in ProtectedPrefixes)
+        {
+            if (processName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    public static bool IsAnyGameRunning()
+    {
+        try
+        {
+            foreach (var p in Process.GetProcesses())
+            {
+                try
+                {
+                    string name = p.ProcessName;
+                    if (KnownGameProcesses.Contains(name) ||
+                        name.StartsWith("VALORANT", StringComparison.OrdinalIgnoreCase) ||
+                        name.StartsWith("Fortnite", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    private static uint GetForegroundPid()
+    {
+        try
+        {
+            IntPtr fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero) return 0;
+            GetWindowThreadProcessId(fg, out uint pid);
+            return pid;
+        }
+        catch { return 0; }
+    }
+
     public static long TrimWorkingSets()
     {
         ulong before = GetAvailRam();
         int selfPid = Environment.ProcessId;
+        uint foregroundPid = GetForegroundPid();
+
         foreach (var proc in Process.GetProcesses())
         {
             try
             {
-                if (proc.Id <= 4 || proc.Id == selfPid) continue;
+                if (proc.Id <= 4 || proc.Id == selfPid || (uint)proc.Id == foregroundPid) continue;
+                if (proc.SessionId == 0) continue;
+                if (IsProtectedProcess(proc.ProcessName)) continue;
+
                 IntPtr h = OpenProcess(ProcessSetQuota | ProcessQueryLimitedInfo, false, proc.Id);
                 if (h != IntPtr.Zero)
                 {
